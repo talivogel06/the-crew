@@ -3,20 +3,24 @@
 <head>
   <meta charset="UTF-8" />
   <meta name="viewport" content="width=device-width, initial-scale=1.0" />
-  <title>The Crew: Journey to the End of the Earth</title>
+  <title>The Crew: Journey to the Ends of the Earth</title>
   <style>
     :root {
-      --bg-deep: #040d1a;
-      --bg-mid: #081b33;
-      --panel-bg: rgba(11, 25, 48, 0.92);
+      --bg-deep: #060b16;
+      --bg-mid: #0d172a;
+      --panel-bg: rgba(15, 23, 42, 0.92);
       --panel-border: rgba(56, 189, 248, 0.25);
-      --text-main: #f1f5f9;
+      --text-main: #f8fafc;
       --text-muted: #94a3b8;
       --accent-sky: #38bdf8;
-      --accent-teal: #2dd4bf;
       --accent-amber: #fbbf24;
       --accent-emerald: #34d399;
       --accent-rose: #fb7185;
+      --suit-pink: #ec4899;
+      --suit-blue: #3b82f6;
+      --suit-green: #10b981;
+      --suit-yellow: #eab308;
+      --suit-heli: #1e293b;
     }
 
     * {
@@ -27,1880 +31,1883 @@
 
     body {
       font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, Helvetica, Arial, sans-serif;
-      background:
-        radial-gradient(circle at 50% 15%, rgba(14, 116, 144, 0.26) 0%, transparent 55%),
-        radial-gradient(circle at 15% 85%, rgba(30, 58, 138, 0.28) 0%, transparent 50%),
-        linear-gradient(180deg, #040d1a 0%, #07192f 50%, #030914 100%);
+      background: radial-gradient(circle at top, #13223f 0%, var(--bg-deep) 75%);
       color: var(--text-main);
       min-height: 100vh;
-      display: flex;
-      flex-direction: column;
-      overflow-x: hidden;
-      user-select: none;
-      -webkit-tap-highlight-color: transparent;
+      line-height: 1.45;
+      padding: 14px;
     }
 
-    /* Layout Container */
-    .app-container {
-      width: 100%;
+    .container {
       max-width: 1120px;
       margin: 0 auto;
-      padding: 12px 16px 24px;
-      flex: 1;
-      display: flex;
-      flex-direction: column;
     }
 
-    /* Toast Notifications */
-    .toast-container {
-      position: fixed;
-      top: 14px;
-      left: 50%;
-      transform: translateX(-50%);
-      z-index: 999;
-      display: flex;
-      flex-direction: column;
-      align-items: center;
-      gap: 8px;
-      pointer-events: none;
-      width: 92%;
-      max-width: 440px;
-    }
-
-    .toast {
-      padding: 10px 16px;
-      border-radius: 12px;
-      font-size: 0.85rem;
-      font-weight: 600;
-      box-shadow: 0 12px 28px rgba(0, 0, 0, 0.55);
-      border: 1px solid rgba(56, 189, 248, 0.5);
-      background: rgba(15, 23, 42, 0.96);
-      color: #e0f2fe;
-      text-align: center;
-      transition: opacity 0.25s ease, transform 0.25s ease;
-    }
-    .toast.warn { border-color: #fbbf24; background: rgba(69, 26, 3, 0.96); color: #fef3c7; }
-    .toast.success { border-color: #34d399; background: rgba(6, 78, 59, 0.96); color: #d1fae5; }
-    .toast.error { border-color: #fb7185; background: rgba(76, 5, 25, 0.96); color: #ffe4e6; }
-
-    /* Cards & Panels */
     .panel {
       background: var(--panel-bg);
       border: 1px solid var(--panel-border);
-      border-radius: 22px;
-      box-shadow: 0 20px 45px rgba(0, 0, 0, 0.45);
+      border-radius: 14px;
+      padding: 18px;
+      margin-bottom: 14px;
+      box-shadow: 0 10px 30px rgba(0, 0, 0, 0.45);
     }
 
-    .center-wrap {
-      flex: 1;
+    h1 {
+      font-size: 1.55rem;
+      font-weight: 800;
+      letter-spacing: 0.02em;
+      color: #fff;
       display: flex;
       align-items: center;
-      justify-content: center;
-      padding: 12px 0;
+      gap: 10px;
     }
 
-    .auth-card {
-      width: 100%;
-      max-width: 480px;
-      padding: 28px 24px;
+    h2 {
+      font-size: 1.1rem;
+      font-weight: 700;
+      margin-bottom: 10px;
+      color: var(--accent-sky);
     }
 
-    .lobby-card {
-      width: 100%;
-      max-width: 560px;
-      padding: 28px 24px;
+    h3 {
+      font-size: 0.95rem;
+      font-weight: 700;
+      margin-bottom: 8px;
+      color: #e2e8f0;
     }
 
-    /* Typography & Badges */
+    .subtitle {
+      color: var(--text-muted);
+      font-size: 0.88rem;
+      margin-top: 4px;
+    }
+
     .badge {
       display: inline-flex;
       align-items: center;
       gap: 6px;
-      padding: 4px 11px;
-      border-radius: 999px;
-      font-size: 0.72rem;
+      font-size: 0.75rem;
       font-weight: 700;
-      letter-spacing: 0.04em;
-      text-transform: uppercase;
-    }
-    .badge-sky { background: rgba(56, 189, 248, 0.16); color: #7dd3fc; border: 1px solid rgba(56, 189, 248, 0.35); }
-    .badge-emerald { background: rgba(52, 211, 153, 0.16); color: #6ee7b7; border: 1px solid rgba(52, 211, 153, 0.35); }
-    .badge-amber { background: rgba(251, 191, 36, 0.16); color: #fde68a; border: 1px solid rgba(251, 191, 36, 0.35); }
-    .badge-slate { background: rgba(30, 41, 59, 0.9); color: #cbd5e1; border: 1px solid #334155; }
-
-    .dot-pulse {
-      width: 8px;
-      height: 8px;
-      border-radius: 50%;
-      background: #34d399;
-      display: inline-block;
-      animation: pulse 1.8s infinite;
+      padding: 4px 10px;
+      border-radius: 999px;
+      background: rgba(52, 211, 153, 0.15);
+      color: var(--accent-emerald);
+      border: 1px solid rgba(52, 211, 153, 0.35);
     }
 
-    @keyframes pulse {
-      0%, 100% { opacity: 1; transform: scale(1); }
-      50% { opacity: 0.4; transform: scale(0.85); }
+    .badge.warn {
+      background: rgba(251, 191, 36, 0.15);
+      color: var(--accent-amber);
+      border-color: rgba(251, 191, 36, 0.35);
     }
 
-    h1 {
-      font-size: 1.9rem;
-      font-weight: 900;
-      letter-spacing: -0.02em;
-      color: #ffffff;
+    .grid-2 {
+      display: grid;
+      grid-template-columns: repeat(auto-fit, minmax(300px, 1fr));
+      gap: 14px;
     }
 
-    .subtitle {
-      font-size: 0.95rem;
-      font-weight: 600;
-      color: #7dd3fc;
-      margin-top: 2px;
+    .grid-3 {
+      display: grid;
+      grid-template-columns: repeat(auto-fit, minmax(220px, 1fr));
+      gap: 12px;
     }
 
-    .muted-desc {
-      font-size: 0.8rem;
-      color: var(--text-muted);
-      line-height: 1.45;
-      margin-top: 8px;
-    }
-
-    /* Form Controls */
-    .field-group {
-      margin-top: 18px;
-    }
-    .field-label {
+    label {
       display: block;
-      font-size: 0.72rem;
-      font-weight: 800;
-      text-transform: uppercase;
-      letter-spacing: 0.06em;
-      color: #cbd5e1;
-      margin-bottom: 6px;
+      font-size: 0.82rem;
+      font-weight: 600;
+      color: var(--text-muted);
+      margin-bottom: 5px;
     }
 
-    input[type="text"] {
+    input[type="text"],
+    input[type="number"],
+    select {
       width: 100%;
-      padding: 13px 16px;
-      border-radius: 14px;
-      border: 1px solid #334155;
-      background: #020813;
-      color: #ffffff;
+      background: rgba(2, 6, 23, 0.8);
+      border: 1px solid rgba(148, 163, 184, 0.3);
+      color: #fff;
+      padding: 10px 12px;
+      border-radius: 9px;
       font-size: 0.95rem;
-      font-weight: 600;
       outline: none;
-      transition: border-color 0.2s;
     }
-    input[type="text"]:focus {
+
+    input:focus, select:focus {
       border-color: var(--accent-sky);
     }
 
-    .code-input {
-      font-family: ui-monospace, SFMono-Regular, Menlo, Monaco, Consolas, monospace;
-      text-transform: uppercase;
-      letter-spacing: 0.18em;
-      text-align: center;
-      font-weight: 800;
-    }
-
-    /* Buttons */
     button {
-      font-family: inherit;
       cursor: pointer;
       border: none;
-      outline: none;
-      transition: transform 0.12s ease, filter 0.15s ease, background-color 0.15s ease;
+      border-radius: 9px;
+      padding: 10px 16px;
+      font-size: 0.9rem;
+      font-weight: 700;
+      transition: transform 0.1s ease, opacity 0.15s ease, background 0.15s ease;
     }
-    button:active:not(:disabled) {
-      transform: scale(0.98);
+
+    button:hover:not(:disabled) {
+      transform: translateY(-1px);
     }
+
     button:disabled {
       opacity: 0.45;
       cursor: not-allowed;
     }
 
     .btn-primary {
-      width: 100%;
-      padding: 14px 18px;
-      border-radius: 14px;
-      background: linear-gradient(135deg, #38bdf8 0%, #2dd4bf 100%);
-      color: #04101e;
-      font-size: 0.95rem;
-      font-weight: 800;
-      box-shadow: 0 8px 20px rgba(56, 189, 248, 0.25);
-    }
-    .btn-primary:hover:not(:disabled) { filter: brightness(1.08); }
-
-    .btn-secondary {
-      padding: 12px 16px;
-      border-radius: 14px;
-      background: #1e293b;
-      color: #e0f2fe;
-      border: 1px solid rgba(56, 189, 248, 0.35);
-      font-size: 0.85rem;
-      font-weight: 700;
-    }
-    .btn-secondary:hover:not(:disabled) { background: #293548; }
-
-    .btn-subtle {
-      width: 100%;
-      padding: 11px 14px;
-      border-radius: 12px;
-      background: rgba(30, 41, 59, 0.65);
-      color: #cbd5e1;
-      border: 1px solid #334155;
-      font-size: 0.78rem;
-      font-weight: 700;
-    }
-    .btn-subtle:hover:not(:disabled) { background: rgba(51, 65, 85, 0.8); }
-
-    .btn-sm {
-      padding: 7px 12px;
-      border-radius: 10px;
-      font-size: 0.76rem;
-      font-weight: 700;
-    }
-
-    .divider {
-      display: flex;
-      align-items: center;
-      gap: 10px;
-      margin: 16px 0;
-      color: #64748b;
-      font-size: 0.72rem;
-      font-weight: 700;
-      text-transform: uppercase;
-      letter-spacing: 0.08em;
-    }
-    .divider::before, .divider::after {
-      content: "";
-      flex: 1;
-      height: 1px;
-      background: #1e293b;
-    }
-
-    .join-row {
-      display: flex;
-      gap: 10px;
-    }
-
-    /* Lobby Seats */
-    .invite-box {
-      background: rgba(2, 8, 19, 0.85);
-      border: 1px solid rgba(56, 189, 248, 0.3);
-      border-radius: 16px;
-      padding: 14px 16px;
-      margin: 18px 0;
-    }
-    .invite-top {
-      display: flex;
-      flex-wrap: wrap;
-      align-items: center;
-      justify-content: space-between;
-      gap: 10px;
-    }
-    .room-code-display {
-      font-family: ui-monospace, SFMono-Regular, Menlo, Monaco, Consolas, monospace;
-      font-size: 1.8rem;
-      font-weight: 900;
-      letter-spacing: 0.2em;
-      color: #7dd3fc;
-    }
-    .seat-list {
-      display: flex;
-      flex-direction: column;
-      gap: 10px;
-      margin: 14px 0 20px;
-    }
-    .seat-item {
-      display: flex;
-      align-items: center;
-      justify-content: space-between;
-      padding: 12px 14px;
-      border-radius: 14px;
-      background: rgba(15, 23, 42, 0.85);
-      border: 1px solid #334155;
-    }
-    .seat-item.me {
-      border-color: var(--accent-sky);
-      box-shadow: 0 0 0 1px rgba(56, 189, 248, 0.25);
-    }
-    .seat-item.empty {
-      border-style: dashed;
-      background: rgba(15, 23, 42, 0.4);
-    }
-    .seat-avatar {
-      width: 36px;
-      height: 36px;
-      border-radius: 10px;
-      background: linear-gradient(135deg, #0284c7, #4f46e5);
+      background: linear-gradient(135deg, #0284c7, #2563eb);
       color: #fff;
-      font-weight: 900;
-      font-size: 0.85rem;
-      display: flex;
-      align-items: center;
-      justify-content: center;
-      margin-right: 12px;
-      flex-shrink: 0;
-    }
-    .seat-avatar.empty { background: #1e293b; color: #64748b; }
-
-    /* Game Table Header */
-    .game-header {
-      display: flex;
-      flex-wrap: wrap;
-      align-items: center;
-      justify-content: space-between;
-      gap: 10px;
-      padding-bottom: 10px;
-      border-bottom: 1px solid rgba(51, 65, 85, 0.65);
-    }
-    .header-actions {
-      display: flex;
-      flex-wrap: wrap;
-      align-items: center;
-      gap: 6px;
     }
 
-    /* Opponents Grid */
-    .opponents-grid {
-      display: grid;
-      grid-template-columns: 1fr 1fr;
-      gap: 12px;
-      margin: 12px 0;
-    }
-    .opponent-box {
-      background: rgba(11, 25, 48, 0.85);
-      border: 1px solid #1e293b;
-      border-radius: 18px;
-      padding: 12px;
-      text-align: center;
-      display: flex;
-      flex-direction: column;
-      align-items: center;
-      transition: border-color 0.2s, box-shadow 0.2s;
-    }
-    .opponent-box.active-turn {
-      border-color: var(--accent-sky);
-      box-shadow: 0 0 20px rgba(56, 189, 248, 0.28);
+    .btn-emerald {
+      background: linear-gradient(135deg, #059669, #10b981);
+      color: #fff;
     }
 
-    /* Face-down card fan */
-    .facedown-fan {
-      display: flex;
-      align-items: center;
-      justify-content: center;
-      margin: 6px 0;
-    }
-    .card-back-mini {
-      width: 18px;
-      height: 28px;
-      border-radius: 4px;
-      border: 1px solid rgba(56, 189, 248, 0.45);
-      background: repeating-linear-gradient(45deg, #0f172a, #0f172a 3px, #1e293b 3px, #1e293b 6px);
-      margin-left: -10px;
-      box-shadow: 0 2px 4px rgba(0, 0, 0, 0.5);
-    }
-    .card-back-mini:first-child { margin-left: 0; }
-
-    /* Center Trick Mat */
-    .table-mat {
-      background: linear-gradient(180deg, rgba(11, 25, 48, 0.92) 0%, rgba(4, 12, 26, 0.96) 100%);
-      border: 1px solid rgba(56, 189, 248, 0.28);
-      border-radius: 24px;
-      padding: 16px;
-      margin: 4px 0 12px;
-      box-shadow: 0 18px 40px rgba(0, 0, 0, 0.5);
-    }
-    .table-status-bar {
-      display: flex;
-      flex-wrap: wrap;
-      align-items: center;
-      justify-content: space-between;
-      gap: 8px;
-      padding-bottom: 12px;
-      margin-bottom: 14px;
-      border-bottom: 1px solid rgba(51, 65, 85, 0.6);
-    }
-    .trick-slots {
-      display: grid;
-      grid-template-columns: repeat(3, 1fr);
-      gap: 10px;
-      align-items: center;
-      justify-items: center;
-      min-height: 138px;
-    }
-    .slot-col {
-      display: flex;
-      flex-direction: column;
-      align-items: center;
-      gap: 6px;
-    }
-    .slot-name {
-      font-size: 0.74rem;
-      font-weight: 700;
-      color: #cbd5e1;
-      max-width: 110px;
-      white-space: nowrap;
-      overflow: hidden;
-      text-overflow: ellipsis;
-    }
-    .empty-slot {
-      width: 78px;
-      height: 112px;
-      border-radius: 12px;
-      border: 2px dashed #334155;
-      background: rgba(2, 8, 19, 0.45);
-      display: flex;
-      align-items: center;
-      justify-content: center;
-      text-align: center;
-      padding: 6px;
-      font-size: 0.68rem;
-      font-weight: 700;
-      color: #64748b;
-      text-transform: uppercase;
-    }
-    .empty-slot.waiting-here {
-      border-color: rgba(56, 189, 248, 0.75);
-      background: rgba(56, 189, 248, 0.08);
-      color: #7dd3fc;
-    }
-
-    .table-footer-bar {
-      display: flex;
-      flex-wrap: wrap;
-      justify-content: space-between;
-      align-items: center;
-      gap: 8px;
-      margin-top: 14px;
-      padding-top: 10px;
-      border-top: 1px solid rgba(51, 65, 85, 0.6);
-      font-size: 0.75rem;
-      color: #94a3b8;
-    }
-
-    /* Playing Cards */
-    .playing-card {
-      width: 78px;
-      height: 112px;
-      border-radius: 12px;
-      padding: 7px 8px;
-      display: flex;
-      flex-direction: column;
-      justify-content: space-between;
-      border: 2px solid rgba(255, 255, 255, 0.75);
-      box-shadow: 0 8px 18px rgba(0, 0, 0, 0.45);
-      position: relative;
-      transition: transform 0.16s ease, box-shadow 0.16s ease, opacity 0.16s ease;
-      flex-shrink: 0;
-    }
-    @media (min-width: 640px) {
-      .playing-card.hand-card {
-        width: 88px;
-        height: 126px;
-        padding: 8px 10px;
-      }
-      .empty-slot {
-        width: 88px;
-        height: 126px;
-      }
-    }
-
-    .playing-card.mini-card {
-      width: 52px;
-      height: 74px;
-      padding: 4px 5px;
-      border-radius: 8px;
-    }
-
-    /* Suit Color Palettes */
-    .suit-black {
-      background: linear-gradient(145deg, #1e293b 0%, #090d16 100%);
-      border-color: #94a3b8;
-      color: #ffffff;
-    }
-    .suit-pink {
-      background: linear-gradient(145deg, #ec4899 0%, #9d174d 100%);
-      border-color: #fbcfe8;
-      color: #ffffff;
-    }
-    .suit-green {
-      background: linear-gradient(145deg, #10b981 0%, #065f46 100%);
-      border-color: #a7f3d0;
-      color: #ffffff;
-    }
-    .suit-blue {
-      background: linear-gradient(145deg, #0ea5e9 0%, #1e40af 100%);
-      border-color: #bae6fd;
-      color: #ffffff;
-    }
-    .suit-yellow {
-      background: linear-gradient(145deg, #facc15 0%, #ca8a04 100%);
-      border-color: #fef08a;
+    .btn-amber {
+      background: linear-gradient(135deg, #d97706, #f59e0b);
       color: #090d16;
     }
 
-    .playing-card.playable {
-      cursor: pointer;
-    }
-    .playing-card.playable:hover {
-      transform: translateY(-12px) scale(1.04);
-      box-shadow: 0 14px 26px rgba(56, 189, 248, 0.38);
-      z-index: 20;
-    }
-    .playing-card.dimmed {
-      opacity: 0.36;
-      filter: grayscale(40%);
-      cursor: not-allowed;
-    }
-    .playing-card.winner-glow {
-      box-shadow: 0 0 0 3px #34d399, 0 12px 28px rgba(52, 211, 153, 0.55);
-      transform: scale(1.05);
+    .btn-rose {
+      background: linear-gradient(135deg, #e11d48, #f43f5e);
+      color: #fff;
     }
 
-    .card-corner {
+    .btn-ghost {
+      background: rgba(148, 163, 184, 0.14);
+      color: #e2e8f0;
+      border: 1px solid rgba(148, 163, 184, 0.25);
+    }
+
+    .btn-sm {
+      padding: 6px 11px;
+      font-size: 0.8rem;
+    }
+
+    .flex-row {
       display: flex;
       align-items: center;
-      justify-content: space-between;
-      font-weight: 900;
-      font-size: 0.95rem;
-      line-height: 1;
+      gap: 10px;
+      flex-wrap: wrap;
     }
-    .card-corner.bottom {
-      transform: rotate(180deg);
-    }
-    .card-center {
-      text-align: center;
-      line-height: 1;
-    }
-    .card-center-num {
-      font-size: 1.85rem;
-      font-weight: 900;
-    }
-    .mini-card .card-center-num { font-size: 1.2rem; }
-    .mini-card .card-corner { font-size: 0.7rem; }
 
-    .card-center-suit {
-      font-size: 0.58rem;
-      font-weight: 800;
-      letter-spacing: 0.08em;
-      text-transform: uppercase;
-      opacity: 0.9;
+    .space-between {
+      display: flex;
+      justify-content: space-between;
+      align-items: center;
+      gap: 10px;
+      flex-wrap: wrap;
+    }
+
+    .hidden {
+      display: none !important;
+    }
+
+    /* Toggle Switches for Special Rounds */
+    .toggle-card {
+      display: flex;
+      align-items: flex-start;
+      gap: 10px;
+      background: rgba(2, 6, 23, 0.55);
+      border: 1px solid rgba(148, 163, 184, 0.2);
+      border-radius: 10px;
+      padding: 10px 12px;
+      cursor: pointer;
+    }
+
+    .toggle-card input[type="checkbox"] {
+      margin-top: 3px;
+      width: 17px;
+      height: 17px;
+      accent-color: var(--accent-sky);
+      cursor: pointer;
+    }
+
+    .toggle-title {
+      font-weight: 700;
+      font-size: 0.88rem;
+      color: #f1f5f9;
+    }
+
+    .toggle-desc {
+      font-size: 0.78rem;
+      color: var(--text-muted);
       margin-top: 2px;
     }
 
-    /* Player Hand Area */
-    .hand-panel {
-      background: rgba(11, 25, 48, 0.95);
-      border: 1px solid #1e293b;
-      border-radius: 22px;
-      padding: 14px;
-    }
-    .hand-panel.my-turn {
-      border-color: var(--accent-sky);
-      box-shadow: 0 0 24px rgba(56, 189, 248, 0.2);
-    }
-    .hand-header {
-      display: flex;
-      flex-wrap: wrap;
-      align-items: center;
+    /* Playing Cards */
+    .card {
+      width: 74px;
+      height: 106px;
+      border-radius: 10px;
+      padding: 7px;
+      display: inline-flex;
+      flex-direction: column;
       justify-content: space-between;
-      gap: 8px;
-      margin-bottom: 12px;
-    }
-    .hand-cards-wrap {
-      display: flex;
-      flex-wrap: wrap;
-      justify-content: center;
-      gap: 8px;
-      padding-top: 6px;
+      font-weight: 800;
+      position: relative;
+      user-select: none;
+      box-shadow: 0 4px 12px rgba(0, 0, 0, 0.45);
+      border: 2px solid rgba(255, 255, 255, 0.85);
+      transition: transform 0.15s ease, box-shadow 0.15s ease;
+      background: #fff;
     }
 
-    /* Side Pile Pill */
-    .side-pile-pill {
-      display: inline-flex;
+    .card.playable {
+      cursor: pointer;
+    }
+
+    .card.playable:hover {
+      transform: translateY(-8px);
+      box-shadow: 0 10px 20px rgba(56, 189, 248, 0.45);
+    }
+
+    .card.unplayable {
+      opacity: 0.42;
+      cursor: not-allowed;
+      filter: grayscale(0.35);
+    }
+
+    .card.selected {
+      transform: translateY(-10px);
+      outline: 3px solid var(--accent-amber);
+    }
+
+    .card.pink {
+      background: linear-gradient(155deg, #fdf2f8, #fbcfe8);
+      color: #be185d;
+    }
+
+    .card.blue {
+      background: linear-gradient(155deg, #eff6ff, #bfdbfe);
+      color: #1d4ed8;
+    }
+
+    .card.green {
+      background: linear-gradient(155deg, #ecfdf5, #a7f3d0);
+      color: #047857;
+    }
+
+    .card.yellow {
+      background: linear-gradient(155deg, #fefce8, #fef08a);
+      color: #a16207;
+    }
+
+    .card.helicopter {
+      background: linear-gradient(155deg, #1e293b, #0f172a);
+      color: #f8fafc;
+      border-color: #94a3b8;
+    }
+
+    .card.facedown {
+      background: repeating-linear-gradient(
+        45deg,
+        #1e293b,
+        #1e293b 8px,
+        #0f172a 8px,
+        #0f172a 16px
+      );
+      color: #64748b;
+      border-color: #475569;
+      align-items: center;
+      justify-content: center;
+    }
+
+    .card-top {
+      display: flex;
+      justify-content: space-between;
+      align-items: center;
+      font-size: 1.05rem;
+      line-height: 1;
+    }
+
+    .card-center {
+      text-align: center;
+      font-size: 1.45rem;
+      line-height: 1;
+    }
+
+    .card-bottom {
+      display: flex;
+      justify-content: space-between;
+      align-items: center;
+      font-size: 0.72rem;
+      text-transform: uppercase;
+      letter-spacing: 0.03em;
+    }
+
+    .card-tag {
+      position: absolute;
+      top: -8px;
+      right: -6px;
+      background: #0f172a;
+      color: #fbbf24;
+      border: 1px solid #fbbf24;
+      border-radius: 6px;
+      font-size: 0.65rem;
+      padding: 1px 5px;
+      font-weight: 800;
+    }
+
+    /* Sonar / Communication Token Marker */
+    .comm-badge {
+      position: absolute;
+      left: 50%;
+      transform: translateX(-50%);
+      background: #10b981;
+      color: #052e16;
+      font-size: 0.65rem;
+      font-weight: 900;
+      padding: 2px 6px;
+      border-radius: 999px;
+      border: 1.5px solid #fff;
+      white-space: nowrap;
+      z-index: 2;
+    }
+    .comm-badge.top { top: 4px; }
+    .comm-badge.middle { top: 50%; transform: translate(-50%, -50%); }
+    .comm-badge.bottom { bottom: 4px; }
+
+    /* Table Area */
+    .trick-table {
+      min-height: 155px;
+      background: radial-gradient(circle, rgba(14, 116, 144, 0.22), rgba(2, 6, 23, 0.75));
+      border: 1px dashed rgba(56, 189, 248, 0.35);
+      border-radius: 14px;
+      padding: 16px;
+      display: flex;
+      justify-content: center;
+      align-items: center;
+      gap: 22px;
+      flex-wrap: wrap;
+      margin: 12px 0;
+    }
+
+    .trick-slot {
+      display: flex;
+      flex-direction: column;
       align-items: center;
       gap: 6px;
-      padding: 4px 10px;
-      border-radius: 10px;
-      background: #020813;
-      border: 1px solid #334155;
-      font-size: 0.74rem;
-      font-weight: 700;
-      color: #5eead4;
-      margin-top: 6px;
     }
 
-    /* Modals */
+    .trick-slot-label {
+      font-size: 0.8rem;
+      font-weight: 700;
+      color: var(--text-muted);
+    }
+
+    .seat-box {
+      background: rgba(2, 6, 23, 0.65);
+      border: 1px solid rgba(148, 163, 184, 0.22);
+      border-radius: 12px;
+      padding: 12px;
+    }
+
+    .seat-box.active-turn {
+      border-color: var(--accent-amber);
+      box-shadow: 0 0 18px rgba(251, 191, 36, 0.22);
+    }
+
+    .hand-row {
+      display: flex;
+      flex-wrap: wrap;
+      gap: 8px;
+      margin-top: 8px;
+    }
+
+    .token-pill {
+      display: inline-flex;
+      align-items: center;
+      gap: 5px;
+      padding: 4px 10px;
+      border-radius: 999px;
+      font-size: 0.78rem;
+      font-weight: 700;
+    }
+
+    .token-green {
+      background: rgba(16, 185, 129, 0.2);
+      color: #34d399;
+      border: 1px solid #10b981;
+    }
+
+    .token-red {
+      background: rgba(244, 63, 94, 0.18);
+      color: #fb7185;
+      border: 1px solid #f43f5e;
+    }
+
+    .banner-alert {
+      background: rgba(251, 191, 36, 0.14);
+      border: 1px solid rgba(251, 191, 36, 0.4);
+      color: #fde68a;
+      padding: 10px 14px;
+      border-radius: 10px;
+      font-size: 0.88rem;
+      margin-bottom: 12px;
+    }
+
+    .banner-error {
+      background: rgba(244, 63, 94, 0.16);
+      border: 1px solid rgba(244, 63, 94, 0.45);
+      color: #fecdd3;
+      padding: 10px 14px;
+      border-radius: 10px;
+      font-size: 0.88rem;
+      margin-bottom: 12px;
+    }
+
+    /* Modal */
     .modal-backdrop {
       position: fixed;
       inset: 0;
-      z-index: 900;
       background: rgba(2, 6, 23, 0.82);
       display: flex;
       align-items: center;
       justify-content: center;
       padding: 16px;
+      z-index: 50;
     }
-    .modal-backdrop.hidden { display: none; }
-    .modal-box {
+
+    .modal-card {
       background: #0f172a;
-      border: 1px solid rgba(56, 189, 248, 0.4);
-      border-radius: 20px;
+      border: 1px solid var(--panel-border);
+      border-radius: 14px;
+      max-width: 560px;
       width: 100%;
-      max-width: 440px;
       padding: 20px;
-      box-shadow: 0 24px 48px rgba(0, 0, 0, 0.7);
-    }
-    .comm-options {
-      display: grid;
-      grid-template-columns: repeat(3, 1fr);
-      gap: 8px;
-      margin: 14px 0;
-    }
-    .comm-opt-btn {
-      padding: 10px 6px;
-      border-radius: 12px;
-      background: #1e293b;
-      border: 1px solid #334155;
-      color: #f8fafc;
-      text-align: center;
-      font-size: 0.75rem;
-      font-weight: 700;
-    }
-    .comm-opt-btn.selected {
-      border-color: var(--accent-sky);
-      background: rgba(14, 116, 144, 0.4);
+      max-height: 90vh;
+      overflow-y: auto;
     }
   </style>
 </head>
 <body>
-  <!-- Notification Banner Container -->
-  <div id="toast-container" class="toast-container"></div>
-
-  <!-- Main Application Root -->
-  <div id="app" class="app-container"></div>
-
-  <!-- Last Trick Viewer Modal -->
-  <div id="last-trick-modal" class="modal-backdrop hidden">
-    <div class="modal-box">
-      <div style="display:flex; justify-content:space-between; align-items:center; margin-bottom:12px;">
-        <h3 style="font-size:1.05rem; font-weight:800;">Previous Completed Trick</h3>
-        <button id="close-last-trick-btn" class="btn-secondary btn-sm">Close</button>
+  <div class="container">
+    <!-- Header -->
+    <div class="panel space-between">
+      <div>
+        <h1>🧭 The Crew: Journey to the Ends of the Earth</h1>
+        <div class="subtitle">3-Player Cooperative Trick-Taking • Official Rulebook Edition</div>
       </div>
-      <div id="last-trick-body"></div>
+      <div class="flex-row">
+        <span id="connStatus" class="badge">● Online Sync Ready</span>
+        <button id="btnLeaveRoom" class="btn-ghost btn-sm hidden" onclick="leaveRoom()">Leave Room</button>
+      </div>
+    </div>
+
+    <div id="globalAlert" class="banner-alert hidden"></div>
+    <div id="globalError" class="banner-error hidden"></div>
+
+    <!-- LOBBY VIEW -->
+    <div id="lobbyView">
+      <div class="grid-2">
+        <div class="panel">
+          <h2>1. Your Crew Member Profile</h2>
+          <label for="playerNameInput">Your Name</label>
+          <input type="text" id="playerNameInput" placeholder="e.g., Tali" maxlength="18" />
+          <p class="subtitle" style="margin-top:8px;">
+            Play online across devices with your 2 friends, or test all 3 seats locally on one screen.
+          </p>
+          <div class="flex-row" style="margin-top:14px;">
+            <button class="btn-primary" onclick="createOnlineRoom()">Create Online Room</button>
+            <button class="btn-ghost" onclick="startLocalPassAndPlay()">Local 3-Player Pass & Play</button>
+          </div>
+        </div>
+
+        <div class="panel">
+          <h2>2. Join an Existing Room</h2>
+          <label for="roomCodeInput">5-Character Room Code</label>
+          <input type="text" id="roomCodeInput" placeholder="e.g., CREW7" maxlength="6" style="text-transform:uppercase;" />
+          <div class="flex-row" style="margin-top:14px;">
+            <button class="btn-emerald" onclick="joinOnlineRoom()">Join Room</button>
+          </div>
+        </div>
+      </div>
+    </div>
+
+    <!-- WAITING & ROUND SETUP VIEW -->
+    <div id="setupView" class="hidden">
+      <div class="panel space-between">
+        <div>
+          <h2>Room Code: <span id="displayRoomCode" style="color:#fbbf24;letter-spacing:0.1em;">-----</span></h2>
+          <div class="subtitle" id="playerCountText">Waiting for 3 crew members...</div>
+        </div>
+        <div class="flex-row" id="localSeatSwitcherLobby"></div>
+      </div>
+
+      <div class="panel">
+        <h3>Crew Roster</h3>
+        <div id="rosterList" class="grid-3"></div>
+      </div>
+
+      <!-- Special Round & Stage Space Rulebook Toggles -->
+      <div class="panel">
+        <div class="space-between" style="margin-bottom:10px;">
+          <h2>⚙️ Round Setup & Official Special Round Rules</h2>
+          <span class="badge warn">Configure Before Dealing</span>
+        </div>
+
+        <div class="grid-2" style="margin-bottom:12px;">
+          <div>
+            <label for="taskNoteInput">Current Stage / Task Objective (Optional Note)</label>
+            <input type="text" id="taskNoteInput" placeholder="e.g., Win Pink 9 and Yellow 4, or Stage 5 Special" />
+          </div>
+          <div>
+            <label for="roundModeSelect">Special Round / Stage Space Modifier</label>
+            <select id="roundModeSelect" onchange="onRoundModeChange()">
+              <option value="standard">Standard Round (40 cards: 14 / 13 / 13 deal)</option>
+              <option value="special_33">Special Stage (Remove 7 random non-Helicopter-4 cards → 11 each)</option>
+              <option value="fog_draw">In the Fog (Deal X cards each + Guide gets +1; draw 1 after each trick)</option>
+              <option value="scooter_swap">Scooter Space (Blue 1 holder secretly swaps 1 card before Trick 1)</option>
+              <option value="helicopter_pass">Helicopter Space (Whenever a Helicopter is played, pass 1 card left)</option>
+              <option value="skis_pass">Skis Space (When Blue 7 is played, pass entire hand left)</option>
+              <option value="jeep_shuffle">Jeep Space (After Trick 3, put 2 cards in middle, shuffle & draw 2)</option>
+              <option value="paragliding">Paragliding Space (1 face-down reserve card; swap before tricks, play last)</option>
+            </select>
+          </div>
+        </div>
+
+        <div id="fogOptionsRow" class="hidden" style="margin-bottom:12px;max-width:320px;">
+          <label for="fogHandSizeInput">Starting Hand Size X (In the Fog)</label>
+          <input type="number" id="fogHandSizeInput" min="3" max="12" value="6" />
+        </div>
+
+        <div class="grid-2">
+          <label class="toggle-card">
+            <input type="checkbox" id="chkAllowTransfers" checked />
+            <div>
+              <div class="toggle-title">Enable Manual Card Transfers Between Players</div>
+              <div class="toggle-desc">Allows players to give or swap a card with another crewmate before any trick (for special task cards or house rules).</div>
+            </div>
+          </label>
+          <label class="toggle-card">
+            <input type="checkbox" id="chkStrictComm" checked />
+            <div>
+              <div class="toggle-title">Strict Rulebook Communication Enforcement</div>
+              <div class="toggle-desc">3 shared tokens per round; only before tricks (never during); Helicopters cannot be communicated; Top/Middle/Bottom locked.</div>
+            </div>
+          </label>
+        </div>
+
+        <div class="flex-row" style="margin-top:16px;">
+          <button id="btnDealRound" class="btn-primary" onclick="dealNewRound()">🃏 Deal Cards & Start Round</button>
+          <button id="btnAddBot" class="btn-ghost btn-sm" onclick="addTestSeat()">+ Add Simulated Crewmate (for solo testing)</button>
+        </div>
+      </div>
+    </div>
+
+    <!-- ACTIVE GAME VIEW -->
+    <div id="gameView" class="hidden">
+      <!-- Top Status Bar -->
+      <div class="panel space-between">
+        <div>
+          <div class="flex-row">
+            <span class="badge" id="activeModeBadge">Standard Round</span>
+            <span class="badge warn" id="trickCounterBadge">Trick 1 / 13</span>
+            <span class="badge" id="drawPileBadge" class="hidden">Draw Pile: 0</span>
+          </div>
+          <div id="activeTaskDisplay" style="margin-top:6px;font-weight:700;color:#fde68a;"></div>
+        </div>
+
+        <div class="flex-row">
+          <div id="localSeatSwitcherGame" class="flex-row"></div>
+          <button class="btn-ghost btn-sm" onclick="openLastTrickModal()">👁️ Last Trick</button>
+          <button id="btnTransferModal" class="btn-amber btn-sm" onclick="openTransferModal()">⇄ Transfer Card</button>
+          <button class="btn-ghost btn-sm" onclick="returnToSetup()">New / Re-Deal Round</button>
+        </div>
+      </div>
+
+      <!-- Removed Cards Banner (for Special Stage 33-card mode) -->
+      <div id="removedCardsPanel" class="panel hidden">
+        <div class="space-between">
+          <h3>📦 7 Cards Returned to Box (Visible to All Crew)</h3>
+          <span class="subtitle">Helicopter 4 is never removed</span>
+        </div>
+        <div id="removedCardsList" class="hand-row"></div>
+      </div>
+
+      <!-- Shared Communication Tokens & Public Communicated Cards -->
+      <div class="panel">
+        <div class="space-between">
+          <div>
+            <h3>📡 Shared Communication Tokens & Communicated Cards</h3>
+            <div class="subtitle">Any crew member may use a green token <strong>before</strong> a trick starts (never during a trick, never on Helicopters).</div>
+          </div>
+          <div id="sharedTokensDisplay" class="flex-row"></div>
+        </div>
+        <div id="publicCommArea" class="grid-3" style="margin-top:10px;"></div>
+      </div>
+
+      <!-- Special Action Prompt (Scooter Swap / Jeep Pool / Paragliding Reserve) -->
+      <div id="specialActionPanel" class="panel hidden" style="border-color:#fbbf24;">
+        <h3 id="specialActionTitle" style="color:#fbbf24;">Special Stage Space Action</h3>
+        <p id="specialActionDesc" class="subtitle" style="margin-bottom:10px;"></p>
+        <div id="specialActionControls" class="flex-row"></div>
+      </div>
+
+      <!-- Opponents Overview -->
+      <div id="opponentsArea" class="grid-2"></div>
+
+      <!-- Center Trick Area -->
+      <div class="panel">
+        <div class="space-between">
+          <h3 id="turnPromptTitle">Center Trick</h3>
+          <span id="leadSuitBadge" class="badge">Waiting for Lead</span>
+        </div>
+        <div id="trickTable" class="trick-table"></div>
+      </div>
+
+      <!-- Your Private Hand -->
+      <div class="panel" id="myHandPanel">
+        <div class="space-between">
+          <div>
+            <h3 id="mySeatHeader">Your Hand</h3>
+            <div class="subtitle" id="myHandHint">Click a highlighted card to play it, or use Communicate before a trick starts.</div>
+          </div>
+          <div class="flex-row">
+            <button id="btnOpenComm" class="btn-emerald btn-sm" onclick="openCommModal()">📡 Communicate a Card</button>
+            <button id="btnParaglideSwap" class="btn-ghost btn-sm hidden" onclick="openParaglideModal()">🪂 Swap Paragliding Reserve</button>
+          </div>
+        </div>
+        <div id="myReserveArea" class="hidden" style="margin-top:10px;"></div>
+        <div id="myHandCards" class="hand-row" style="margin-top:12px;"></div>
+      </div>
     </div>
   </div>
 
-  <!-- Sonar Communication Modal -->
-  <div id="comm-modal" class="modal-backdrop hidden">
-    <div class="modal-box">
-      <div style="display:flex; justify-content:space-between; align-items:center; margin-bottom:10px;">
-        <h3 style="font-size:1.05rem; font-weight:800;">Sonar Communication Token</h3>
-        <button id="close-comm-btn" class="btn-secondary btn-sm">Cancel</button>
-      </div>
-      <p style="font-size:0.8rem; color:#cbd5e1; line-height:1.4;">
-        Place this color card face-up in front of you (it remains in your hand and playable) to signal its rank in your hand:
+  <!-- COMMUNICATION MODAL -->
+  <div id="commModal" class="modal-backdrop hidden">
+    <div class="modal-card">
+      <h2>📡 Communicate a Color Card</h2>
+      <p class="subtitle" style="margin-bottom:12px;">
+        Rulebook: Choose one color card (never a Helicopter). It must be your <strong>Highest</strong>, <strong>Lowest</strong>, or <strong>Only</strong> card of that suit. You will receive a Reminder Card in your hand until you play it.
       </p>
-      <div id="comm-card-preview" style="display:flex; justify-content:center; margin:14px 0;"></div>
-      <div class="comm-options">
-        <button type="button" class="comm-opt-btn selected" data-pos="top">
-          <div style="font-size:1.1rem;">&#9650;</div>
-          <div>HIGHEST</div>
-          <div style="font-size:0.65rem; color:#94a3b8;">Of this suit</div>
-        </button>
-        <button type="button" class="comm-opt-btn" data-pos="only">
-          <div style="font-size:1.1rem;">&#9679;</div>
-          <div>ONLY</div>
-          <div style="font-size:0.65rem; color:#94a3b8;">Single card</div>
-        </button>
-        <button type="button" class="comm-opt-btn" data-pos="bottom">
-          <div style="font-size:1.1rem;">&#9660;</div>
-          <div>LOWEST</div>
-          <div style="font-size:0.65rem; color:#94a3b8;">Of this suit</div>
-        </button>
+      <div id="commEligibleCards" class="hand-row" style="margin-bottom:14px;"></div>
+      <div id="commPositionChoice" class="hidden" style="margin-bottom:14px;">
+        <label>Token Position on Card:</label>
+        <div id="commPositionButtons" class="flex-row"></div>
       </div>
-      <button id="confirm-comm-btn" class="btn-primary">Place Sonar Signal</button>
+      <div class="flex-row">
+        <button class="btn-ghost" onclick="closeModal('commModal')">Cancel</button>
+      </div>
+    </div>
+  </div>
+
+  <!-- TRANSFER CARD MODAL -->
+  <div id="transferModal" class="modal-backdrop hidden">
+    <div class="modal-card">
+      <h2>⇄ Transfer or Swap a Card</h2>
+      <p class="subtitle" style="margin-bottom:12px;">
+        Select a card from your hand and choose a crew member to give it to (or perform a 1-for-1 swap). Allowed only before a trick starts.
+      </p>
+      <label>1. Choose Recipient Crew Member</label>
+      <select id="transferTargetSelect" style="margin-bottom:12px;"></select>
+
+      <label>2. Transfer Mode</label>
+      <select id="transferModeSelect" style="margin-bottom:12px;">
+        <option value="give">Give 1 Card to Crewmate</option>
+        <option value="swap_random">1-for-1 Swap (Exchange with 1 random card from their hand)</option>
+      </select>
+
+      <label>3. Select Card from Your Hand</label>
+      <div id="transferHandList" class="hand-row" style="margin-bottom:14px;"></div>
+
+      <div class="flex-row">
+        <button class="btn-primary" onclick="executeCardTransfer()">Confirm Transfer</button>
+        <button class="btn-ghost" onclick="closeModal('transferModal')">Cancel</button>
+      </div>
+    </div>
+  </div>
+
+  <!-- LAST TRICK MODAL -->
+  <div id="lastTrickModal" class="modal-backdrop hidden">
+    <div class="modal-card">
+      <h2>👁️ Most Recently Won Trick</h2>
+      <p class="subtitle" style="margin-bottom:12px;">
+        Rulebook: Tricks won are placed face down; only the most recently completed trick may be inspected.
+      </p>
+      <div id="lastTrickCards" class="trick-table"></div>
+      <button class="btn-ghost" onclick="closeModal('lastTrickModal')">Close</button>
     </div>
   </div>
 
   <script>
-    (function () {
-      // =========================================================================
-      // 1. FIRESTORE REST API CONFIG (NO EXTERNAL SDK SCRIPTS NEEDED)
-      // =========================================================================
-      const FIREBASE_PROJECT_ID = "the-crew-9404a";
-      const FIREBASE_API_KEY = "AIzaSyDyJwDSvl9AMHQZmgvfGWighSQHMrAGzSk";
-      const FIRESTORE_BASE_URL =
-        "https://firestore.googleapis.com/v1/projects/" +
-        FIREBASE_PROJECT_ID +
-        "/databases/(default)/documents/crew_rooms";
+    // =========================================================================
+    // FIREBASE FIRESTORE REST CONFIG (Project: the-crew-9404a)
+    // =========================================================================
+    const FIREBASE_PROJECT_ID = "the-crew-9404a";
+    const FIRESTORE_BASE_URL = `https://firestore.googleapis.com/v1/projects/${FIREBASE_PROJECT_ID}/databases/(default)/documents/crew_rooms`;
 
-      // Safe memory + sessionStorage wrapper (never crashes in strict sandbox iframes)
-      const memStore = {};
-      function getStored(key) {
-        try {
-          const val = window.sessionStorage.getItem(key);
-          return val !== null ? val : memStore[key] || "";
-        } catch (e) {
-          return memStore[key] || "";
+    // =========================================================================
+    // OFFICIAL DECK & SUIT METADATA (The Crew: Journey to the Ends of the Earth)
+    // =========================================================================
+    const SUITS = {
+      pink: { label: "Pink", symbol: "■", order: 1 },
+      blue: { label: "Blue", symbol: "●", order: 2 },
+      green: { label: "Green", symbol: "▼", order: 3 },
+      yellow: { label: "Yellow", symbol: "✖", order: 4 },
+      helicopter: { label: "Heli", symbol: "🚁", order: 5 }
+    };
+
+    function buildOfficialDeck() {
+      const deck = [];
+      ["pink", "blue", "green", "yellow"].forEach(suit => {
+        for (let val = 1; val <= 9; val++) {
+          let icon = "";
+          // Official rulebook special card icons (6 bicycles, 7 machetes, skis = blue 7, scooter = blue 1)
+          if (suit === "blue" && val === 1) icon = "🛴";
+          else if (suit === "blue" && val === 7) icon = "🎿";
+          else if (
+            (suit === "yellow" && [2, 6, 8].includes(val)) ||
+            (suit === "green" && [3, 5].includes(val)) ||
+            (suit === "pink" && val === 4)
+          ) icon = "🚲";
+          else if (
+            (suit === "yellow" && [3, 9].includes(val)) ||
+            (suit === "blue" && [3, 7].includes(val)) ||
+            (suit === "green" && [4, 7].includes(val)) ||
+            (suit === "pink" && val === 5)
+          ) icon = "🗡️";
+
+          deck.push({ id: `${suit}-${val}`, suit, value: val, icon });
         }
+      });
+      for (let val = 1; val <= 4; val++) {
+        deck.push({ id: `helicopter-${val}`, suit: "helicopter", value: val, icon: "🚁" });
       }
-      function setStored(key, val) {
-        memStore[key] = val;
-        try {
-          window.sessionStorage.setItem(key, val);
-        } catch (e) {}
-      }
+      return deck;
+    }
 
-      // Unique ID per browser tab so 3 friends (or 3 tabs) get distinct seats
-      const mySessionId = (function () {
-        let existing = getStored("crew_session_id");
-        if (!existing) {
-          existing = "diver_" + Math.random().toString(36).slice(2, 10) + Date.now().toString(36);
-          setStored("crew_session_id", existing);
+    function sortCards(cards) {
+      return [...cards].sort((a, b) => {
+        if (SUITS[a.suit].order !== SUITS[b.suit].order) {
+          return SUITS[a.suit].order - SUITS[b.suit].order;
         }
-        return existing;
-      })();
+        return a.value - b.value;
+      });
+    }
 
-      // =========================================================================
-      // 2. GAME CONSTANTS (40-CARD DECK: PINK, GREEN, BLUE, YELLOW 1-9 + BLACK 1-4)
-      // =========================================================================
-      const SUITS = {
-        black: { id: "black", name: "Submarine", short: "SUB", symbol: "&#9875;", order: 0, css: "suit-black" },
-        pink: { id: "pink", name: "Pink", short: "PNK", symbol: "&#9733;", order: 1, css: "suit-pink" },
-        green: { id: "green", name: "Green", short: "GRN", symbol: "&#9827;", order: 2, css: "suit-green" },
-        blue: { id: "blue", name: "Blue", short: "BLU", symbol: "&#9830;", order: 3, css: "suit-blue" },
-        yellow: { id: "yellow", name: "Yellow", short: "YLW", symbol: "&#9728;", order: 4, css: "suit-yellow" }
-      };
+    function shuffle(arr) {
+      const a = [...arr];
+      for (let i = a.length - 1; i > 0; i--) {
+        const j = Math.floor(Math.random() * (i + 1));
+        [a[i], a[j]] = [a[j], a[i]];
+      }
+      return a;
+    }
 
-      const state = {
-        playerName: getStored("crew_player_name") || "",
-        roomCode: (function () {
-          try {
-            const p = new URLSearchParams(window.location.search).get("room");
-            return p ? p.toUpperCase() : "";
-          } catch (e) {
-            return "";
-          }
-        })(),
-        mode: "home", // "home" | "online" | "local"
-        roomData: null,
-        pollTimer: null,
-        resolveTimer: null,
-        localSeat: 0,
-        commMode: false,
-        commCard: null,
-        commPos: "top",
-        busy: false,
-        cloudStatus: "ready" // "ready" | "error"
-      };
+    // =========================================================================
+    // CLIENT & ROOM STATE
+    // =========================================================================
+    let localMode = false;
+    let roomCode = null;
+    let myPlayerId = localStorage.getItem("crew_pid") || ("p_" + Math.random().toString(36).slice(2, 9));
+    localStorage.setItem("crew_pid", myPlayerId);
 
-      // BroadcastChannel for instant local multi-tab sync without needing network
-      let localChannel = null;
+    let roomState = null;
+    let pollTimer = null;
+    let selectedCommCardId = null;
+    let selectedTransferCardId = null;
+
+    // =========================================================================
+    // FIRESTORE REST HELPERS (Zero external SDK dependencies)
+    // =========================================================================
+    function toFirestoreValue(val) {
+      if (val === null || val === undefined) return { nullValue: null };
+      if (typeof val === "boolean") return { booleanValue: val };
+      if (typeof val === "number") return Number.isInteger(val) ? { integerValue: String(val) } : { doubleValue: val };
+      if (typeof val === "string") return { stringValue: val };
+      if (Array.isArray(val)) return { arrayValue: { values: val.map(toFirestoreValue) } };
+      if (typeof val === "object") {
+        const fields = {};
+        for (const [k, v] of Object.entries(val)) {
+          fields[k] = toFirestoreValue(v);
+        }
+        return { mapValue: { fields } };
+      }
+      return { stringValue: String(val) };
+    }
+
+    function fromFirestoreValue(obj) {
+      if (!obj) return null;
+      if ("nullValue" in obj) return null;
+      if ("booleanValue" in obj) return obj.booleanValue;
+      if ("integerValue" in obj) return Number(obj.integerValue);
+      if ("doubleValue" in obj) return Number(obj.doubleValue);
+      if ("stringValue" in obj) return obj.stringValue;
+      if ("arrayValue" in obj) return (obj.arrayValue.values || []).map(fromFirestoreValue);
+      if ("mapValue" in obj) {
+        const out = {};
+        const fields = obj.mapValue.fields || {};
+        for (const [k, v] of Object.entries(fields)) {
+          out[k] = fromFirestoreValue(v);
+        }
+        return out;
+      }
+      return null;
+    }
+
+    async function saveRoomState(newState) {
+      newState.updatedAt = Date.now();
+      roomState = newState;
+      render();
+
+      if (localMode) {
+        localStorage.setItem(`crew_local_${roomCode}`, JSON.stringify(newState));
+        return;
+      }
+
       try {
-        if (typeof BroadcastChannel !== "undefined") {
-          localChannel = new BroadcastChannel("the_crew_local_sync");
-          localChannel.onmessage = function (ev) {
-            if (ev.data && ev.data.type === "SYNC_ROOM" && state.mode === "local") {
-              if (ev.data.roomCode === state.roomCode) {
-                state.roomData = ev.data.roomData;
-                render();
-              }
-            }
-          };
-        }
-      } catch (e) {}
-
-      // =========================================================================
-      // 3. TOAST NOTIFICATIONS & CLIPBOARD HELPERS
-      // =========================================================================
-      function showToast(msg, type) {
-        const container = document.getElementById("toast-container");
-        if (!container) return;
-        const el = document.createElement("div");
-        el.className = "toast " + (type || "");
-        el.textContent = msg;
-        container.appendChild(el);
-        setTimeout(function () {
-          el.style.opacity = "0";
-          el.style.transform = "translateY(-6px)";
-          setTimeout(function () {
-            if (el.parentNode) el.parentNode.removeChild(el);
-          }, 260);
-        }, 3000);
-      }
-
-      function copyText(text, successMsg) {
-        const ta = document.createElement("textarea");
-        ta.value = text;
-        ta.style.position = "fixed";
-        ta.style.opacity = "0";
-        document.body.appendChild(ta);
-        ta.select();
-        try {
-          document.execCommand("copy");
-          showToast(successMsg, "success");
-        } catch (e) {
-          showToast("Code: " + text, "info");
-        }
-        document.body.removeChild(ta);
-      }
-
-      function escapeHtml(str) {
-        if (!str) return "";
-        return String(str)
-          .replace(/&/g, "&amp;")
-          .replace(/</g, "&lt;")
-          .replace(/>/g, "&gt;")
-          .replace(/"/g, "&quot;");
-      }
-
-      // =========================================================================
-      // 4. DECK CREATION, DEALING, AND TRICK RULES
-      // =========================================================================
-      function createShuffledDeck() {
-        const deck = [];
-        const colors = ["pink", "green", "blue", "yellow"];
-        for (let i = 0; i < colors.length; i++) {
-          const suit = colors[i];
-          for (let v = 1; v <= 9; v++) {
-            deck.push({ id: suit + "-" + v, suit: suit, value: v });
-          }
-        }
-        for (let b = 1; b <= 4; b++) {
-          deck.push({ id: "black-" + b, suit: "black", value: b });
-        }
-        for (let i = deck.length - 1; i > 0; i--) {
-          const j = Math.floor(Math.random() * (i + 1));
-          const temp = deck[i];
-          deck[i] = deck[j];
-          deck[j] = temp;
-        }
-        return deck;
-      }
-
-      function sortHand(cards) {
-        return cards.slice().sort(function (a, b) {
-          const sDiff = SUITS[a.suit].order - SUITS[b.suit].order;
-          if (sDiff !== 0) return sDiff;
-          return a.value - b.value;
-        });
-      }
-
-      function getPlayableCardIds(hand, currentTrick) {
-        if (!currentTrick || currentTrick.length === 0) {
-          return new Set(hand.map(function (c) { return c.id; }));
-        }
-        const ledSuit = currentTrick[0].card.suit;
-        const matching = hand.filter(function (c) { return c.suit === ledSuit; });
-        if (matching.length > 0) {
-          return new Set(matching.map(function (c) { return c.id; }));
-        }
-        return new Set(hand.map(function (c) { return c.id; }));
-      }
-
-      function evaluateTrickWinner(plays) {
-        const ledSuit = plays[0].card.suit;
-        const blacks = plays.filter(function (p) { return p.card.suit === "black"; });
-        if (blacks.length > 0) {
-          return blacks.reduce(function (best, cur) {
-            return cur.card.value > best.card.value ? cur : best;
-          });
-        }
-        const ledPlays = plays.filter(function (p) { return p.card.suit === ledSuit; });
-        return ledPlays.reduce(function (best, cur) {
-          return cur.card.value > best.card.value ? cur : best;
-        });
-      }
-
-      function generateCode() {
-        const chars = "ABCDEFGHJKLMNPQRSTUVWXYZ23456789";
-        let code = "";
-        for (let i = 0; i < 5; i++) {
-          code += chars.charAt(Math.floor(Math.random() * chars.length));
-        }
-        return code;
-      }
-
-      // =========================================================================
-      // 5. FIRESTORE REST API SYNC (STANDARD FETCH - ZERO EXTERNAL SCRIPTS)
-      // =========================================================================
-      async function cloudGetRoom(code) {
-        const url = FIRESTORE_BASE_URL + "/" + encodeURIComponent(code) + "?key=" + FIREBASE_API_KEY;
-        const res = await fetch(url);
-        if (res.status === 404) return null;
-        if (!res.ok) {
-          const errText = await res.text();
-          throw new Error("Firestore HTTP " + res.status + ": " + errText);
-        }
-        const doc = await res.json();
-        if (!doc.fields || !doc.fields.payload || !doc.fields.payload.stringValue) {
-          return null;
-        }
-        return JSON.parse(doc.fields.payload.stringValue);
-      }
-
-      async function cloudSaveRoom(code, roomObj) {
-        const url = FIRESTORE_BASE_URL + "/" + encodeURIComponent(code) + "?key=" + FIREBASE_API_KEY;
-        const body = {
-          fields: {
-            payload: { stringValue: JSON.stringify(roomObj) },
-            updatedAt: { integerValue: String(Date.now()) }
-          }
-        };
-        const res = await fetch(url, {
+        const body = JSON.stringify({ fields: toFirestoreValue(newState).mapValue.fields });
+        const res = await fetch(`${FIRESTORE_BASE_URL}/${roomCode}`, {
           method: "PATCH",
           headers: { "Content-Type": "application/json" },
-          body: JSON.stringify(body)
+          body
         });
-        if (!res.ok) {
-          const errText = await res.text();
-          throw new Error("Save failed (" + res.status + "): " + errText);
-        }
-        return roomObj;
+        if (!res.ok) throw new Error(`HTTP ${res.status}`);
+        clearError();
+      } catch (err) {
+        showError("Sync warning: Could not reach Firestore. Make sure you are running this on your live GitHub Pages URL (not inside an offline preview sandbox) and Firestore Test Mode is active.");
       }
+    }
 
-      function startPolling(code) {
-        stopPolling();
-        state.pollTimer = setInterval(async function () {
-          if (state.mode !== "online" || !state.roomCode || state.busy) return;
-          try {
-            const latest = await cloudGetRoom(code);
-            if (latest && (!state.roomData || latest.updatedAt !== state.roomData.updatedAt)) {
-              state.roomData = latest;
-              maybeScheduleTrickResolution(latest);
-              render();
-            }
-          } catch (e) {
-            // Silently retry on next 1.2s interval
-          }
-        }, 1200);
+    async function fetchRoomState(code) {
+      if (localMode) {
+        const raw = localStorage.getItem(`crew_local_${code}`);
+        return raw ? JSON.parse(raw) : null;
       }
+      const res = await fetch(`${FIRESTORE_BASE_URL}/${code}`);
+      if (res.status === 404) return null;
+      if (!res.ok) throw new Error(`HTTP ${res.status}`);
+      const doc = await res.json();
+      return fromFirestoreValue({ mapValue: { fields: doc.fields || {} } });
+    }
 
-      function stopPolling() {
-        if (state.pollTimer) {
-          clearInterval(state.pollTimer);
-          state.pollTimer = null;
-        }
-        if (state.resolveTimer) {
-          clearTimeout(state.resolveTimer);
-          state.resolveTimer = null;
-        }
-      }
-
-      function updateUrlParam(code) {
+    function startPolling() {
+      if (pollTimer) clearInterval(pollTimer);
+      if (localMode) return;
+      pollTimer = setInterval(async () => {
+        if (!roomCode) return;
         try {
-          const u = new URL(window.location.href);
-          if (code) u.searchParams.set("room", code);
-          else u.searchParams.delete("room");
-          window.history.replaceState({}, "", u.toString());
-        } catch (e) {}
-      }
-
-      // =========================================================================
-      // 6. ROOM ACTIONS (ONLINE MULTIPLAYER & LOCAL PASS-AND-PLAY)
-      // =========================================================================
-      async function handleCreateOnlineRoom() {
-        const name = state.playerName.trim();
-        if (!name) {
-          showToast("Enter your diver name first!", "warn");
-          return;
-        }
-        setStored("crew_player_name", name);
-
-        const code = generateCode();
-        const initialRoom = {
-          roomCode: code,
-          hostId: mySessionId,
-          status: "lobby",
-          dealNumber: 0,
-          players: [
-            { id: mySessionId, name: name, seat: 0, tricksWon: 0, commUsed: false, commCard: null, commPos: null }
-          ],
-          hands: {},
-          undealtCard: null,
-          commanderId: null,
-          turnPlayerId: null,
-          currentTrick: [],
-          lastTrick: null,
-          winnerBanner: null,
-          updatedAt: Date.now()
-        };
-
-        state.busy = true;
-        try {
-          await cloudSaveRoom(code, initialRoom);
-          state.mode = "online";
-          state.roomCode = code;
-          state.roomData = initialRoom;
-          updateUrlParam(code);
-          startPolling(code);
-          render();
-          showToast("Created Room " + code + "! Share the code with 2 friends.", "success");
-        } catch (err) {
-          console.error(err);
-          state.cloudStatus = "error";
-          showToast("Online connection blocked by Firestore rules. Check Test Mode in Firebase Console or use Local Mode!", "error");
-          render();
-        } finally {
-          state.busy = false;
-        }
-      }
-
-      async function handleJoinOnlineRoom() {
-        const name = state.playerName.trim();
-        const code = state.roomCode.trim().toUpperCase();
-        if (!name) {
-          showToast("Enter your diver name first!", "warn");
-          return;
-        }
-        if (code.length < 4) {
-          showToast("Enter a valid 5-character Room Code.", "warn");
-          return;
-        }
-        setStored("crew_player_name", name);
-
-        state.busy = true;
-        try {
-          const room = await cloudGetRoom(code);
-          if (!room) {
-            showToast('Room "' + code + '" not found. Check the code!', "error");
-            return;
+          const latest = await fetchRoomState(roomCode);
+          if (latest && (!roomState || latest.updatedAt > roomState.updatedAt)) {
+            roomState = latest;
+            render();
           }
-          const alreadySeated = room.players.find(function (p) { return p.id === mySessionId; });
-          if (!alreadySeated) {
-            if (room.players.length >= 3) {
-              showToast("This room already has 3 players seated!", "error");
-              return;
-            }
-            room.players.push({
-              id: mySessionId,
-              name: name,
-              seat: room.players.length,
-              tricksWon: 0,
-              commUsed: false,
-              commCard: null,
-              commPos: null
-            });
-            room.updatedAt = Date.now();
-            await cloudSaveRoom(code, room);
-          } else if (alreadySeated.name !== name) {
-            alreadySeated.name = name;
-            room.updatedAt = Date.now();
-            await cloudSaveRoom(code, room);
+        } catch (_) {}
+      }, 1300);
+    }
+
+    // =========================================================================
+    // LOBBY ACTIONS
+    // =========================================================================
+    function getPlayerName() {
+      const n = document.getElementById("playerNameInput").value.trim();
+      return n || "Diver " + Math.floor(10 + Math.random() * 89);
+    }
+
+    async function createOnlineRoom() {
+      clearError();
+      localMode = false;
+      const name = getPlayerName();
+      const chars = "ABCDEFGHJKLMNPQRSTUVWXYZ23456789";
+      roomCode = Array.from({ length: 5 }, () => chars[Math.floor(Math.random() * chars.length)]).join("");
+
+      const initial = {
+        code: roomCode,
+        phase: "setup",
+        players: [{ id: myPlayerId, name, seat: 0, hand: [], tricksWon: 0, reserveCard: null, scooterDone: false, jeepSubmitted: [] }],
+        settings: {
+          mode: "standard",
+          fogX: 6,
+          taskNote: "",
+          allowTransfers: true,
+          strictComm: true
+        },
+        game: null,
+        updatedAt: Date.now()
+      };
+
+      await saveRoomState(initial);
+      startPolling();
+    }
+
+    async function joinOnlineRoom() {
+      clearError();
+      localMode = false;
+      const code = document.getElementById("roomCodeInput").value.trim().toUpperCase();
+      if (!code) return showError("Please enter a 5-character room code.");
+      const name = getPlayerName();
+
+      try {
+        const existing = await fetchRoomState(code);
+        if (!existing) return showError(`Room "${code}" not found.`);
+        roomCode = code;
+
+        const already = existing.players.find(p => p.id === myPlayerId);
+        if (!already) {
+          if (existing.players.length >= 3) {
+            return showError("This room already has 3 crew members.");
           }
-
-          state.mode = "online";
-          state.roomCode = code;
-          state.roomData = room;
-          updateUrlParam(code);
-          startPolling(code);
-          render();
-          showToast("Joined Room " + code + "!", "success");
-        } catch (err) {
-          console.error(err);
-          showToast("Could not join room. Check internet or Firestore rules.", "error");
-        } finally {
-          state.busy = false;
-        }
-      }
-
-      function handleStartLocalPassAndPlay() {
-        const baseName = state.playerName.trim() || "Captain";
-        setStored("crew_player_name", baseName);
-        const code = "LOCAL";
-        const room = {
-          roomCode: code,
-          hostId: "local-0",
-          status: "lobby",
-          dealNumber: 0,
-          players: [
-            { id: "local-0", name: baseName + " (P1)", seat: 0, tricksWon: 0, commUsed: false, commCard: null, commPos: null },
-            { id: "local-1", name: "Diver 2 (P2)", seat: 1, tricksWon: 0, commUsed: false, commCard: null, commPos: null },
-            { id: "local-2", name: "Diver 3 (P3)", seat: 2, tricksWon: 0, commUsed: false, commCard: null, commPos: null }
-          ],
-          hands: {},
-          undealtCard: null,
-          commanderId: null,
-          turnPlayerId: null,
-          currentTrick: [],
-          lastTrick: null,
-          winnerBanner: null,
-          updatedAt: Date.now()
-        };
-        state.mode = "local";
-        state.roomCode = code;
-        state.roomData = room;
-        state.localSeat = 0;
-        dealNewRound();
-      }
-
-      function leaveRoom() {
-        stopPolling();
-        state.mode = "home";
-        state.roomData = null;
-        state.commMode = false;
-        state.commCard = null;
-        updateUrlParam(null);
-        render();
-      }
-
-      // =========================================================================
-      // 7. DEALING & TRICK PLAY ENGINE
-      // =========================================================================
-      function getViewerId() {
-        if (state.mode === "local" && state.roomData) {
-          return state.roomData.players[state.localSeat].id;
-        }
-        return mySessionId;
-      }
-
-      async function saveRoomUpdate(updatedRoom) {
-        updatedRoom.updatedAt = Date.now();
-        state.roomData = updatedRoom;
-        render();
-
-        if (state.mode === "local") {
-          if (localChannel) {
-            localChannel.postMessage({ type: "SYNC_ROOM", roomCode: state.roomCode, roomData: updatedRoom });
-          }
-          return;
-        }
-
-        state.busy = true;
-        try {
-          await cloudSaveRoom(state.roomCode, updatedRoom);
-        } catch (err) {
-          console.error(err);
-          showToast("Sync error — retrying automatically...", "warn");
-        } finally {
-          state.busy = false;
-        }
-      }
-
-      async function dealNewRound() {
-        const room = state.roomData;
-        if (!room || room.players.length !== 3) {
-          showToast("All 3 players must be seated before dealing!", "warn");
-          return;
-        }
-
-        const deck = createShuffledDeck();
-        const hands = {};
-        let commanderId = room.players[0].id;
-
-        room.players.forEach(function (player, idx) {
-          const dealt = sortHand(deck.slice(idx * 13, (idx + 1) * 13));
-          hands[player.id] = dealt;
-          if (dealt.some(function (c) { return c.id === "black-4"; })) {
-            commanderId = player.id;
-          }
-        });
-
-        const updatedPlayers = room.players.map(function (p, idx) {
-          return {
-            id: p.id,
-            name: p.name,
-            seat: idx,
+          existing.players.push({
+            id: myPlayerId,
+            name,
+            seat: existing.players.length,
+            hand: [],
             tricksWon: 0,
-            commUsed: false,
-            commCard: null,
-            commPos: null
-          };
-        });
-
-        const nextRoom = {
-          roomCode: room.roomCode,
-          hostId: room.hostId,
-          status: "playing",
-          dealNumber: (room.dealNumber || 0) + 1,
-          players: updatedPlayers,
-          hands: hands,
-          undealtCard: deck[39],
-          commanderId: commanderId,
-          turnPlayerId: commanderId,
-          currentTrick: [],
-          lastTrick: null,
-          winnerBanner: null,
-          updatedAt: Date.now()
-        };
-
-        state.commMode = false;
-        state.commCard = null;
-        if (state.mode === "local") {
-          const cIdx = updatedPlayers.findIndex(function (p) { return p.id === commanderId; });
-          state.localSeat = cIdx >= 0 ? cIdx : 0;
-        }
-
-        await saveRoomUpdate(nextRoom);
-        showToast("Dealt 13 cards to each diver! Commander leads.", "success");
-      }
-
-      function maybeScheduleTrickResolution(room) {
-        if (!room || room.status !== "resolving" || state.resolveTimer) return;
-        // Only the trick winner (or host in local mode) triggers the sweep after 1.8s so there are no duplicate writes
-        const shouldResolve =
-          state.mode === "local" ||
-          (room.winnerBanner && room.winnerBanner.winnerId === mySessionId);
-
-        if (!shouldResolve) return;
-
-        state.resolveTimer = setTimeout(async function () {
-          state.resolveTimer = null;
-          const current = state.roomData;
-          if (!current || current.status !== "resolving" || !current.winnerBanner) return;
-
-          const winId = current.winnerBanner.winnerId;
-          const winName = current.winnerBanner.winnerName;
-          const completedPlays = current.currentTrick.slice();
-
-          const nextPlayers = current.players.map(function (p) {
-            return p.id === winId ? Object.assign({}, p, { tricksWon: (p.tricksWon || 0) + 1 }) : p;
+            reserveCard: null,
+            scooterDone: false,
+            jeepSubmitted: []
           });
-
-          const cardsLeft = nextPlayers.some(function (p) {
-            return (current.hands[p.id] || []).length > 0;
-          });
-
-          if (state.mode === "local") {
-            const winSeat = nextPlayers.findIndex(function (p) { return p.id === winId; });
-            state.localSeat = winSeat >= 0 ? winSeat : 0;
-          }
-
-          const sweptRoom = Object.assign({}, current, {
-            status: cardsLeft ? "playing" : "finished",
-            players: nextPlayers,
-            currentTrick: [],
-            lastTrick: {
-              plays: completedPlays,
-              winnerId: winId,
-              winnerName: winName
-            },
-            turnPlayerId: cardsLeft ? winId : null,
-            winnerBanner: null
-          });
-
-          await saveRoomUpdate(sweptRoom);
-        }, 1800);
-      }
-
-      async function handlePlayCard(cardId) {
-        const room = state.roomData;
-        if (!room || room.status !== "playing") return;
-
-        const viewerId = getViewerId();
-        const myHand = room.hands[viewerId] || [];
-        const card = myHand.find(function (c) { return c.id === cardId; });
-        if (!card) return;
-
-        // Sonar token selection mode
-        if (state.commMode) {
-          if (card.suit === "black") {
-            showToast("Submarine (Black) cards cannot be communicated!", "warn");
-            return;
-          }
-          state.commCard = card;
-          openCommModal(card);
-          return;
-        }
-
-        if (room.turnPlayerId !== viewerId) {
-          const turnPlayer = room.players.find(function (p) { return p.id === room.turnPlayerId; });
-          showToast("Wait for " + (turnPlayer ? turnPlayer.name : "the active player") + "'s turn!", "warn");
-          return;
-        }
-
-        const legalIds = getPlayableCardIds(myHand, room.currentTrick);
-        if (!legalIds.has(cardId)) {
-          const ledSuitName = SUITS[room.currentTrick[0].card.suit].name;
-          showToast("You must follow the led suit (" + ledSuitName + ")!", "warn");
-          return;
-        }
-
-        const me = room.players.find(function (p) { return p.id === viewerId; });
-        const nextHand = myHand.filter(function (c) { return c.id !== cardId; });
-        const nextHands = Object.assign({}, room.hands, { [viewerId]: nextHand });
-
-        const nextTrick = (room.currentTrick || []).concat([
-          {
-            playerId: viewerId,
-            playerName: me.name,
-            seat: me.seat,
-            card: card
-          }
-        ]);
-
-        if (nextTrick.length < 3) {
-          const nextSeat = (me.seat + 1) % 3;
-          const nextPlayer = room.players.find(function (p) { return p.seat === nextSeat; });
-          if (state.mode === "local") {
-            state.localSeat = nextSeat;
-          }
-          const updated = Object.assign({}, room, {
-            hands: nextHands,
-            currentTrick: nextTrick,
-            turnPlayerId: nextPlayer.id
-          });
-          await saveRoomUpdate(updated);
+          await saveRoomState(existing);
         } else {
-          // 3 cards played -> enter resolving state for 1.8s so all players see the completed trick
-          const winner = evaluateTrickWinner(nextTrick);
-          const resolvingRoom = Object.assign({}, room, {
-            status: "resolving",
-            hands: nextHands,
-            currentTrick: nextTrick,
-            turnPlayerId: null,
-            winnerBanner: {
-              winnerId: winner.playerId,
-              winnerName: winner.playerName,
-              winningCard: winner.card
+          roomState = existing;
+          render();
+        }
+        startPolling();
+      } catch (err) {
+        showError("Could not connect to Firestore to join room.");
+      }
+    }
+
+    function startLocalPassAndPlay() {
+      clearError();
+      localMode = true;
+      roomCode = "LOCAL";
+      const p1Name = getPlayerName();
+      myPlayerId = "seat_0";
+
+      const initial = {
+        code: "LOCAL",
+        phase: "setup",
+        players: [
+          { id: "seat_0", name: p1Name, seat: 0, hand: [], tricksWon: 0, reserveCard: null, scooterDone: false, jeepSubmitted: [] },
+          { id: "seat_1", name: "Crewmate 2", seat: 1, hand: [], tricksWon: 0, reserveCard: null, scooterDone: false, jeepSubmitted: [] },
+          { id: "seat_2", name: "Crewmate 3", seat: 2, hand: [], tricksWon: 0, reserveCard: null, scooterDone: false, jeepSubmitted: [] }
+        ],
+        settings: {
+          mode: "standard",
+          fogX: 6,
+          taskNote: "",
+          allowTransfers: true,
+          strictComm: true
+        },
+        game: null,
+        updatedAt: Date.now()
+      };
+      saveRoomState(initial);
+    }
+
+    async function addTestSeat() {
+      if (!roomState || roomState.players.length >= 3) return;
+      const idx = roomState.players.length;
+      roomState.players.push({
+        id: `sim_${idx}_${Date.now()}`,
+        name: `Crewmate ${idx + 1}`,
+        seat: idx,
+        hand: [],
+        tricksWon: 0,
+        reserveCard: null,
+        scooterDone: false,
+        jeepSubmitted: []
+      });
+      await saveRoomState(roomState);
+    }
+
+    function leaveRoom() {
+      if (pollTimer) clearInterval(pollTimer);
+      roomCode = null;
+      roomState = null;
+      render();
+    }
+
+    function onRoundModeChange() {
+      const mode = document.getElementById("roundModeSelect").value;
+      document.getElementById("fogOptionsRow").classList.toggle("hidden", mode !== "fog_draw");
+    }
+
+    // =========================================================================
+    // DEALING & OFFICIAL SPECIAL ROUND MODIFIERS
+    // =========================================================================
+    async function dealNewRound() {
+      if (!roomState || roomState.players.length !== 3) {
+        return showError("Exactly 3 crew members are required before dealing.");
+      }
+      clearError();
+
+      const mode = document.getElementById("roundModeSelect").value;
+      const fogX = Math.max(3, Math.min(12, parseInt(document.getElementById("fogHandSizeInput").value, 10) || 6));
+      const taskNote = document.getElementById("taskNoteInput").value.trim();
+      const allowTransfers = document.getElementById("chkAllowTransfers").checked;
+      const strictComm = document.getElementById("chkStrictComm").checked;
+
+      roomState.settings = { mode, fogX, taskNote, allowTransfers, strictComm };
+
+      let deck = shuffle(buildOfficialDeck());
+      let removedCards = [];
+      let drawPile = [];
+
+      // SPECIAL STAGE (3-player official rule, page 16):
+      // Remove 7 random cards (Helicopter 4 must NOT be removed). Deal 11 cards each.
+      if (mode === "special_33") {
+        const nonHeli4 = deck.filter(c => c.id !== "helicopter-4");
+        removedCards = nonHeli4.slice(0, 7);
+        const removedIds = new Set(removedCards.map(c => c.id));
+        deck = shuffle(deck.filter(c => !removedIds.has(c.id)));
+      }
+
+      const hands = [[], [], []];
+
+      if (mode === "fog_draw") {
+        // IN THE FOG (page 22):
+        // Deal X cards each (Helicopter 4 must be included), Guide begins with 1 extra card.
+        const heli4Idx = deck.findIndex(c => c.id === "helicopter-4");
+        const heli4 = deck.splice(heli4Idx, 1)[0];
+        const guideSeat = Math.floor(Math.random() * 3);
+        hands[guideSeat].push(heli4);
+
+        for (let s = 0; s < 3; s++) {
+          while (hands[s].length < fogX) {
+            hands[s].push(deck.pop());
+          }
+        }
+        // Guide gets 1 extra card from remaining deck
+        if (deck.length > 0) {
+          hands[guideSeat].push(deck.pop());
+        }
+        drawPile = deck;
+      } else {
+        // Standard 40-card deal (14, 13, 13) or Special Stage 33-card deal (11, 11, 11)
+        const startSeat = Math.floor(Math.random() * 3);
+        deck.forEach((card, i) => {
+          hands[(startSeat + i) % 3].push(card);
+        });
+      }
+
+      // Identify Guide (holder of Helicopter 4)
+      let guideSeat = 0;
+      hands.forEach((h, idx) => {
+        if (h.some(c => c.id === "helicopter-4")) guideSeat = idx;
+      });
+
+      // Reset player hands and round statuses
+      roomState.players.forEach((p, idx) => {
+        p.seat = idx;
+        p.hand = sortCards(hands[idx]);
+        p.tricksWon = 0;
+        p.reserveCard = null;
+        p.scooterDone = false;
+        p.jeepSubmitted = [];
+      });
+
+      const totalTricks = mode === "special_33" ? 11 : 13;
+
+      roomState.phase = "playing";
+      roomState.game = {
+        guideSeat,
+        turnSeat: guideSeat,
+        trickNumber: 1,
+        totalTricks,
+        currentTrick: [], // [{ seat, playerId, playerName, card }]
+        lastTrick: [],
+        removedCards: sortCards(removedCards),
+        drawPile,
+        commTokens: [
+          { index: 0, used: false, bySeat: null },
+          { index: 1, used: false, bySeat: null },
+          { index: 2, used: false, bySeat: null }
+        ],
+        communicatedCards: [], // [{ seat, playerName, card, position: 'top'|'middle'|'bottom', played: false }]
+        pendingSpecialAction: null,
+        trickPause: false
+      };
+
+      // Check Pre-Trick 1 Stage Space Setup (Scooter or Paragliding)
+      if (mode === "scooter_swap") {
+        const scooterHolder = roomState.players.find(p => p.hand.some(c => c.id === "blue-1"));
+        if (scooterHolder) {
+          roomState.game.pendingSpecialAction = {
+            type: "scooter",
+            actorSeat: scooterHolder.seat,
+            description: `${scooterHolder.name} holds the Scooter (Blue 1) and must secretly swap 1 card with a chosen crewmate before Trick 1 (Helicopter 4 cannot be exchanged).`
+          };
+        }
+      } else if (mode === "paragliding") {
+        roomState.game.pendingSpecialAction = {
+          type: "paragliding_init",
+          description: "Paragliding Space: Each crew member must place 1 card face down in front of them before Trick 1. It is played on the final trick."
+        };
+      }
+
+      await saveRoomState(roomState);
+    }
+
+    async function returnToSetup() {
+      if (!roomState) return;
+      roomState.phase = "setup";
+      roomState.game = null;
+      await saveRoomState(roomState);
+    }
+
+    // =========================================================================
+    // TRICK-TAKING RULES & CARD PLAY VALIDATION
+    // =========================================================================
+    function getMyPlayer() {
+      if (!roomState) return null;
+      return roomState.players.find(p => p.id === myPlayerId) || roomState.players[0];
+    }
+
+    function isCardLegalToPlay(player, card) {
+      const g = roomState.game;
+      if (!g || g.trickPause) return false;
+      if (g.pendingSpecialAction) return false;
+      if (g.turnSeat !== player.seat) return false;
+
+      // Paragliding final trick rule: last trick consists of face-down reserve cards
+      if (roomState.settings.mode === "paragliding" && g.trickNumber === g.totalTricks) {
+        return player.reserveCard && card.id === player.reserveCard.id;
+      }
+
+      // Must follow lead suit if player holds any card of the lead suit
+      if (g.currentTrick.length > 0) {
+        const leadSuit = g.currentTrick[0].card.suit;
+        const hasLeadSuit = player.hand.some(c => c.suit === leadSuit);
+        if (hasLeadSuit && card.suit !== leadSuit) {
+          return false;
+        }
+      }
+      return true;
+    }
+
+    function determineTrickWinner(trick) {
+      // Rulebook p. 3-4:
+      // Helicopters are trumps; highest Helicopter wins if any played.
+      // Otherwise highest card matching the opening lead suit wins.
+      const helis = trick.filter(t => t.card.suit === "helicopter");
+      if (helis.length > 0) {
+        return helis.reduce((best, cur) => (cur.card.value > best.card.value ? cur : best));
+      }
+      const leadSuit = trick[0].card.suit;
+      const followers = trick.filter(t => t.card.suit === leadSuit);
+      return followers.reduce((best, cur) => (cur.card.value > best.card.value ? cur : best));
+    }
+
+    async function playCard(cardId) {
+      const me = getMyPlayer();
+      const g = roomState.game;
+      if (!me || !g) return;
+
+      let cardObj = me.hand.find(c => c.id === cardId);
+      let fromReserve = false;
+
+      if (!cardObj && roomState.settings.mode === "paragliding" && g.trickNumber === g.totalTricks && me.reserveCard?.id === cardId) {
+        cardObj = me.reserveCard;
+        fromReserve = true;
+      }
+
+      if (!cardObj || !isCardLegalToPlay(me, cardObj)) {
+        return showError("Illegal play: You must follow the opening suit if you have one.");
+      }
+      clearError();
+
+      // Remove card from hand or reserve
+      if (fromReserve) {
+        me.reserveCard = null;
+      } else {
+        me.hand = me.hand.filter(c => c.id !== cardId);
+      }
+
+      // If this card was communicated, mark reminder card discarded
+      const commEntry = g.communicatedCards.find(c => c.seat === me.seat && c.card.id === cardId && !c.played);
+      if (commEntry) {
+        commEntry.played = true;
+      }
+
+      g.currentTrick.push({
+        seat: me.seat,
+        playerId: me.id,
+        playerName: me.name,
+        card: cardObj
+      });
+
+      if (g.currentTrick.length < 3) {
+        g.turnSeat = (me.seat + 1) % 3;
+        await saveRoomState(roomState);
+        return;
+      }
+
+      // All 3 cards played -> resolve trick after brief visual pause
+      g.trickPause = true;
+      await saveRoomState(roomState);
+
+      setTimeout(async () => {
+        if (!roomState || !roomState.game) return;
+        const game = roomState.game;
+        const winnerPlay = determineTrickWinner(game.currentTrick);
+        const winnerPlayer = roomState.players.find(p => p.seat === winnerPlay.seat);
+        if (winnerPlayer) winnerPlayer.tricksWon += 1;
+
+        const completedTrick = [...game.currentTrick];
+        game.lastTrick = completedTrick;
+        game.currentTrick = [];
+        game.trickPause = false;
+        game.turnSeat = winnerPlay.seat;
+
+        const mode = roomState.settings.mode;
+
+        // 1. IN THE FOG: Each player draws 1 card from remaining drawPile after every trick
+        if (mode === "fog_draw" && game.drawPile.length > 0) {
+          for (let offset = 0; offset < 3; offset++) {
+            const s = (winnerPlay.seat + offset) % 3;
+            if (game.drawPile.length > 0) {
+              const drawn = game.drawPile.pop();
+              roomState.players[s].hand = sortCards([...roomState.players[s].hand, drawn]);
+            }
+          }
+        }
+
+        // 2. SKIS SPACE (Blue 7 played in trick): Pass entire hand left
+        if (mode === "skis_pass" && completedTrick.some(t => t.card.id === "blue-7")) {
+          const oldHands = roomState.players.map(p => [...p.hand]);
+          roomState.players.forEach((p, idx) => {
+            const fromSeat = (idx + 2) % 3; // pass to left (+1), so receive from +2
+            p.hand = sortCards(oldHands[fromSeat]);
+          });
+          // Update communicated card owners to match passed hands
+          game.communicatedCards.forEach(cc => {
+            if (!cc.played) cc.seat = (cc.seat + 1) % 3;
+          });
+          showAlert("🎿 Skis (Blue 7) played! All crew members passed their entire hands to the left.");
+        }
+
+        // 3. HELICOPTER SPACE: If any Helicopter was in the trick, pass 1 card left
+        if (mode === "helicopter_pass" && completedTrick.some(t => t.card.suit === "helicopter") && roomState.players[0].hand.length > 0) {
+          const chosenToPass = roomState.players.map(p => {
+            const commIds = new Set(game.communicatedCards.filter(c => c.seat === p.seat && !c.played).map(c => c.card.id));
+            const nonComm = p.hand.filter(c => !commIds.has(c.id));
+            const pool = nonComm.length > 0 ? nonComm : p.hand;
+            return pool[Math.floor(Math.random() * pool.length)];
+          });
+          roomState.players.forEach((p, idx) => {
+            const giveCard = chosenToPass[idx];
+            p.hand = p.hand.filter(c => c.id !== giveCard.id);
+          });
+          roomState.players.forEach((p, idx) => {
+            const receiveFrom = (idx + 2) % 3;
+            p.hand = sortCards([...p.hand, chosenToPass[receiveFrom]]);
+          });
+          showAlert("🚁 Helicopter played! Each crew member passed 1 card to the left.");
+        }
+
+        // 4. JEEP SPACE: After Trick 3, put 2 cards in middle, shuffle, draw 2 back
+        if (mode === "jeep_shuffle" && game.trickNumber === 3) {
+          game.pendingSpecialAction = {
+            type: "jeep",
+            description: "🚙 Jeep Space (After Trick 3): Each crew member must contribute 2 non-communicated cards to the center pool to be shuffled and dealt back."
+          };
+        }
+
+        // Advance trick counter or finish round
+        if (game.trickNumber < game.totalTricks) {
+          game.trickNumber += 1;
+        } else {
+          showAlert(`🏁 Round Complete! All ${game.totalTricks} tricks played. Check your task objective and click "New / Re-Deal Round" for the next round.`);
+        }
+
+        await saveRoomState(roomState);
+      }, 1650);
+    }
+
+    // =========================================================================
+    // OFFICIAL COMMUNICATION RULES (Page 5-6)
+    // =========================================================================
+    function getValidCommPositions(hand, card) {
+      if (card.suit === "helicopter") return [];
+      const sameSuit = hand.filter(c => c.suit === card.suit).sort((a, b) => a.value - b.value);
+      if (sameSuit.length === 1) return ["middle"]; // Only card of this color
+      const positions = [];
+      if (sameSuit[sameSuit.length - 1].id === card.id) positions.push("top"); // Highest
+      if (sameSuit[0].id === card.id) positions.push("bottom"); // Lowest
+      return positions;
+    }
+
+    function openCommModal() {
+      const me = getMyPlayer();
+      const g = roomState.game;
+      if (!me || !g) return;
+
+      if (roomState.settings.strictComm) {
+        if (g.currentTrick.length > 0) {
+          return showError("Rulebook: Communication is only allowed BEFORE a trick begins, never during a trick!");
+        }
+        const availToken = g.commTokens.find(t => !t.used);
+        if (!availToken) {
+          return showError("All 3 shared communication tokens have already been used this round.");
+        }
+      }
+
+      selectedCommCardId = null;
+      document.getElementById("commPositionChoice").classList.add("hidden");
+
+      const container = document.getElementById("commEligibleCards");
+      container.innerHTML = "";
+
+      me.hand.forEach(card => {
+        const validPos = getValidCommPositions(me.hand, card);
+        const alreadyComm = g.communicatedCards.some(c => c.card.id === card.id);
+        const canComm = validPos.length > 0 && !alreadyComm;
+
+        const el = createCardElement(card, canComm);
+        if (canComm) {
+          el.onclick = () => selectCardForComm(card, validPos);
+        }
+        container.appendChild(el);
+      });
+
+      document.getElementById("commModal").classList.remove("hidden");
+    }
+
+    function selectCardForComm(card, validPos) {
+      selectedCommCardId = card.id;
+      const posBox = document.getElementById("commPositionChoice");
+      const btnBox = document.getElementById("commPositionButtons");
+      posBox.classList.remove("hidden");
+      btnBox.innerHTML = "";
+
+      const labels = {
+        top: "▲ Top (Highest of this color)",
+        middle: "◆ Middle (Only card of this color)",
+        bottom: "▼ Bottom (Lowest of this color)"
+      };
+
+      validPos.forEach(pos => {
+        const b = document.createElement("button");
+        b.className = "btn-emerald btn-sm";
+        b.textContent = labels[pos];
+        b.onclick = () => confirmCommunication(card, pos);
+        btnBox.appendChild(b);
+      });
+    }
+
+    async function confirmCommunication(card, position) {
+      const me = getMyPlayer();
+      const g = roomState.game;
+      const token = g.commTokens.find(t => !t.used);
+      if (!token) return;
+
+      token.used = true;
+      token.bySeat = me.seat;
+
+      g.communicatedCards.push({
+        seat: me.seat,
+        playerName: me.name,
+        card,
+        position,
+        played: false
+      });
+
+      closeModal("commModal");
+      await saveRoomState(roomState);
+    }
+
+    // =========================================================================
+    // MANUAL CARD TRANSFER & SPECIAL SPACE ACTIONS
+    // =========================================================================
+    function openTransferModal() {
+      const me = getMyPlayer();
+      const g = roomState.game;
+      if (!me || !g) return;
+      if (!roomState.settings.allowTransfers) {
+        return showError("Card transfers are disabled for this round.");
+      }
+      if (g.currentTrick.length > 0) {
+        return showError("Card transfers can only be performed before a trick begins.");
+      }
+
+      selectedTransferCardId = null;
+      const targetSel = document.getElementById("transferTargetSelect");
+      targetSel.innerHTML = "";
+      roomState.players.forEach(p => {
+        if (p.seat !== me.seat) {
+          const opt = document.createElement("option");
+          opt.value = p.seat;
+          opt.textContent = `${p.name} (Seat ${p.seat + 1} • ${p.hand.length} cards)`;
+          targetSel.appendChild(opt);
+        }
+      });
+
+      const handBox = document.getElementById("transferHandList");
+      handBox.innerHTML = "";
+      me.hand.forEach(card => {
+        const el = createCardElement(card, true);
+        el.onclick = () => {
+          selectedTransferCardId = card.id;
+          [...handBox.children].forEach(c => c.classList.remove("selected"));
+          el.classList.add("selected");
+        };
+        handBox.appendChild(el);
+      });
+
+      document.getElementById("transferModal").classList.remove("hidden");
+    }
+
+    async function executeCardTransfer() {
+      const me = getMyPlayer();
+      if (!selectedTransferCardId) return showError("Select a card from your hand first.");
+      const targetSeat = parseInt(document.getElementById("transferTargetSelect").value, 10);
+      const mode = document.getElementById("transferModeSelect").value;
+      const targetPlayer = roomState.players.find(p => p.seat === targetSeat);
+      if (!targetPlayer) return;
+
+      const cardIdx = me.hand.findIndex(c => c.id === selectedTransferCardId);
+      if (cardIdx === -1) return;
+      const givenCard = me.hand.splice(cardIdx, 1)[0];
+
+      if (mode === "swap_random" && targetPlayer.hand.length > 0) {
+        const randIdx = Math.floor(Math.random() * targetPlayer.hand.length);
+        const receivedCard = targetPlayer.hand.splice(randIdx, 1)[0];
+        me.hand = sortCards([...me.hand, receivedCard]);
+        targetPlayer.hand = sortCards([...targetPlayer.hand, givenCard]);
+        showAlert(`⇄ ${me.name} and ${targetPlayer.name} swapped 1 card.`);
+      } else {
+        targetPlayer.hand = sortCards([...targetPlayer.hand, givenCard]);
+        showAlert(`➔ ${me.name} transferred 1 card to ${targetPlayer.name}.`);
+      }
+
+      closeModal("transferModal");
+      await saveRoomState(roomState);
+    }
+
+    // Scooter Swap (Blue 1 holder swaps 1 card with chosen teammate; Helicopter 4 forbidden)
+    async function executeScooterSwap(targetSeat, cardId) {
+      const me = getMyPlayer();
+      const target = roomState.players.find(p => p.seat === targetSeat);
+      if (!me || !target) return;
+      if (cardId === "helicopter-4") return showError("Helicopter 4 cannot be exchanged!");
+
+      const myIdx = me.hand.findIndex(c => c.id === cardId);
+      const validTargetCards = target.hand.filter(c => c.id !== "helicopter-4");
+      if (myIdx === -1 || validTargetCards.length === 0) return;
+
+      const myCard = me.hand.splice(myIdx, 1)[0];
+      const theirCard = validTargetCards[Math.floor(Math.random() * validTargetCards.length)];
+      target.hand = target.hand.filter(c => c.id !== theirCard.id);
+
+      me.hand = sortCards([...me.hand, theirCard]);
+      target.hand = sortCards([...target.hand, myCard]);
+
+      roomState.game.pendingSpecialAction = null;
+      showAlert(`🛴 Scooter Swap complete between ${me.name} and ${target.name}!`);
+      await saveRoomState(roomState);
+    }
+
+    // Jeep Pool (Each player submits 2 non-communicated cards after Trick 3)
+    async function submitJeepCards(playerSeat) {
+      const p = roomState.players[playerSeat];
+      const g = roomState.game;
+      const commIds = new Set(g.communicatedCards.filter(c => c.seat === p.seat && !c.played).map(c => c.card.id));
+      const eligible = p.hand.filter(c => !commIds.has(c.id));
+      const picked = eligible.slice(0, 2);
+      if (picked.length < 2) return;
+
+      p.jeepSubmitted = picked;
+      p.hand = p.hand.filter(c => !picked.some(x => x.id === c.id));
+
+      // Once all 3 players have submitted 2 cards, shuffle pool of 6 and deal 2 back
+      if (roomState.players.every(pl => pl.jeepSubmitted.length === 2)) {
+        const pool = shuffle(roomState.players.flatMap(pl => pl.jeepSubmitted));
+        roomState.players.forEach((pl, idx) => {
+          pl.hand = sortCards([...pl.hand, pool[idx * 2], pool[idx * 2 + 1]]);
+          pl.jeepSubmitted = [];
+        });
+        g.pendingSpecialAction = null;
+        showAlert("🚙 Jeep Shuffle complete! Each crew member received 2 shuffled cards back.");
+      }
+      await saveRoomState(roomState);
+    }
+
+    // Paragliding Reserve Card Setup & Swap
+    async function setParaglidingReserve(playerSeat, cardId) {
+      const p = roomState.players[playerSeat];
+      const idx = p.hand.findIndex(c => c.id === cardId);
+      if (idx === -1) return;
+      const chosen = p.hand.splice(idx, 1)[0];
+      if (p.reserveCard) {
+        p.hand = sortCards([...p.hand, p.reserveCard]);
+      }
+      p.reserveCard = chosen;
+
+      if (roomState.players.every(pl => pl.reserveCard !== null)) {
+        roomState.game.pendingSpecialAction = null;
+      }
+      await saveRoomState(roomState);
+    }
+
+    function openLastTrickModal() {
+      const box = document.getElementById("lastTrickCards");
+      box.innerHTML = "";
+      const lt = roomState?.game?.lastTrick || [];
+      if (lt.length === 0) {
+        box.innerHTML = `<span class="subtitle">No trick has been completed yet.</span>`;
+      } else {
+        lt.forEach(play => {
+          const slot = document.createElement("div");
+          slot.className = "trick-slot";
+          slot.appendChild(createCardElement(play.card, false));
+          const lbl = document.createElement("div");
+          lbl.className = "trick-slot-label";
+          lbl.textContent = play.playerName;
+          slot.appendChild(lbl);
+          box.appendChild(slot);
+        });
+      }
+      document.getElementById("lastTrickModal").classList.remove("hidden");
+    }
+
+    function closeModal(id) {
+      document.getElementById(id).classList.add("hidden");
+    }
+
+    // =========================================================================
+    // UI RENDERING
+    // =========================================================================
+    function createCardElement(card, playable = false, extraTag = null, commPos = null) {
+      const div = document.createElement("div");
+      div.className = `card ${card.suit} ${playable ? "playable" : ""}`;
+
+      if (extraTag) {
+        const tag = document.createElement("span");
+        tag.className = "card-tag";
+        tag.textContent = extraTag;
+        div.appendChild(tag);
+      }
+
+      if (commPos) {
+        const badge = document.createElement("span");
+        badge.className = `comm-badge ${commPos}`;
+        badge.textContent = commPos === "top" ? "▲ HIGH" : commPos === "bottom" ? "▼ LOW" : "◆ ONLY";
+        div.appendChild(badge);
+      }
+
+      const suitInfo = SUITS[card.suit];
+      div.innerHTML += `
+        <div class="card-top">
+          <span>${card.value}</span>
+          <span>${suitInfo.symbol}</span>
+        </div>
+        <div class="card-center">${card.icon || suitInfo.symbol}</div>
+        <div class="card-bottom">
+          <span>${suitInfo.label}</span>
+          <span>${card.value}</span>
+        </div>
+      `;
+      return div;
+    }
+
+    function showAlert(msg) {
+      const el = document.getElementById("globalAlert");
+      el.textContent = msg;
+      el.classList.remove("hidden");
+    }
+
+    function showError(msg) {
+      const el = document.getElementById("globalError");
+      el.textContent = msg;
+      el.classList.remove("hidden");
+    }
+
+    function clearError() {
+      document.getElementById("globalError").classList.add("hidden");
+    }
+
+    function renderSeatSwitcher(containerId) {
+      const box = document.getElementById(containerId);
+      box.innerHTML = "";
+      if (!roomState || (!localMode && roomState.players.length < 2)) return;
+      // Show seat switcher in Local Pass & Play mode (or when testing with simulated seats)
+      const hasSim = roomState.players.some(p => p.id.startsWith("sim_"));
+      if (!localMode && !hasSim) return;
+
+      roomState.players.forEach(p => {
+        const btn = document.createElement("button");
+        btn.className = `btn-sm ${p.id === myPlayerId ? "btn-amber" : "btn-ghost"}`;
+        btn.textContent = `View: ${p.name}`;
+        btn.onclick = () => {
+          myPlayerId = p.id;
+          render();
+        };
+        box.appendChild(btn);
+      });
+    }
+
+    function render() {
+      const lobby = document.getElementById("lobbyView");
+      const setup = document.getElementById("setupView");
+      const game = document.getElementById("gameView");
+      const btnLeave = document.getElementById("btnLeaveRoom");
+
+      if (!roomState) {
+        lobby.classList.remove("hidden");
+        setup.classList.add("hidden");
+        game.classList.add("hidden");
+        btnLeave.classList.add("hidden");
+        return;
+      }
+
+      btnLeave.classList.remove("hidden");
+      lobby.classList.add("hidden");
+
+      if (roomState.phase === "setup") {
+        setup.classList.remove("hidden");
+        game.classList.add("hidden");
+        renderSetupView();
+      } else {
+        setup.classList.add("hidden");
+        game.classList.remove("hidden");
+        renderGameView();
+      }
+    }
+
+    function renderSetupView() {
+      document.getElementById("displayRoomCode").textContent = roomState.code;
+      document.getElementById("playerCountText").textContent = `${roomState.players.length} / 3 Crew Members Ready`;
+      renderSeatSwitcher("localSeatSwitcherLobby");
+
+      const roster = document.getElementById("rosterList");
+      roster.innerHTML = "";
+      for (let i = 0; i < 3; i++) {
+        const p = roomState.players[i];
+        const card = document.createElement("div");
+        card.className = "seat-box";
+        if (p) {
+          card.innerHTML = `
+            <div style="font-weight:800;color:#fff;">Seat ${i + 1}: ${p.name} ${p.id === myPlayerId ? "(You)" : ""}</div>
+            <div class="subtitle">Connected & Ready</div>
+          `;
+        } else {
+          card.innerHTML = `
+            <div style="font-weight:700;color:#64748b;">Seat ${i + 1}: Empty</div>
+            <div class="subtitle">Share code <strong>${roomState.code}</strong> with a friend</div>
+          `;
+        }
+        roster.appendChild(card);
+      }
+
+      document.getElementById("btnDealRound").disabled = roomState.players.length !== 3;
+      document.getElementById("btnAddBot").classList.toggle("hidden", roomState.players.length >= 3);
+    }
+
+    function renderGameView() {
+      const g = roomState.game;
+      const me = getMyPlayer();
+      renderSeatSwitcher("localSeatSwitcherGame");
+
+      // Badges
+      const modeNames = {
+        standard: "Standard Round (40 Cards)",
+        special_33: "Special Stage (33 Cards • 7 Removed)",
+        fog_draw: `In the Fog (Draw Pile: ${g.drawPile.length})`,
+        scooter_swap: "Scooter Space (Blue 1 Swap)",
+        helicopter_pass: "Helicopter Space (Pass 1 Left on Heli)",
+        skis_pass: "Skis Space (Blue 7 Pass Hand Left)",
+        jeep_shuffle: "Jeep Space (2-Card Pool After Trick 3)",
+        paragliding: "Paragliding Space (Face-Down Reserve)"
+      };
+      document.getElementById("activeModeBadge").textContent = modeNames[roomState.settings.mode] || "Standard Round";
+      document.getElementById("trickCounterBadge").textContent = `Trick ${g.trickNumber} / ${g.totalTricks}`;
+
+      const drawBadge = document.getElementById("drawPileBadge");
+      if (roomState.settings.mode === "fog_draw") {
+        drawBadge.classList.remove("hidden");
+        drawBadge.textContent = `Draw Pile: ${g.drawPile.length} cards`;
+      } else {
+        drawBadge.classList.add("hidden");
+      }
+
+      document.getElementById("activeTaskDisplay").textContent = roomState.settings.taskNote
+        ? `🎯 Objective: ${roomState.settings.taskNote}`
+        : `🧭 Guide: ${roomState.players[g.guideSeat].name} (Holds Helicopter 4)`;
+
+      // Removed cards (Special Stage 33-card mode)
+      const remPanel = document.getElementById("removedCardsPanel");
+      if (g.removedCards && g.removedCards.length > 0) {
+        remPanel.classList.remove("hidden");
+        const remList = document.getElementById("removedCardsList");
+        remList.innerHTML = "";
+        g.removedCards.forEach(c => remList.appendChild(createCardElement(c, false)));
+      } else {
+        remPanel.classList.add("hidden");
+      }
+
+      // Shared Communication Tokens
+      const tokenBox = document.getElementById("sharedTokensDisplay");
+      tokenBox.innerHTML = "";
+      g.commTokens.forEach((t, idx) => {
+        const pill = document.createElement("span");
+        pill.className = `token-pill ${t.used ? "token-red" : "token-green"}`;
+        pill.textContent = t.used ? `Token ${idx + 1}: Used` : `Token ${idx + 1}: Green`;
+        tokenBox.appendChild(pill);
+      });
+
+      // Public Communicated Cards
+      const commArea = document.getElementById("publicCommArea");
+      commArea.innerHTML = "";
+      if (g.communicatedCards.length === 0) {
+        commArea.innerHTML = `<div class="subtitle">No cards communicated yet this round.</div>`;
+      } else {
+        g.communicatedCards.forEach(cc => {
+          const box = document.createElement("div");
+          box.className = "seat-box flex-row";
+          const ownerName = roomState.players[cc.seat]?.name || cc.playerName;
+          if (cc.played) {
+            box.innerHTML = `<div><strong>${ownerName}</strong>: ${SUITS[cc.card.suit].label} ${cc.card.value} <em>(Played • Reminder Discarded)</em></div>`;
+          } else {
+            box.appendChild(createCardElement(cc.card, false, "REMINDER", cc.position));
+            const info = document.createElement("div");
+            const meaning = cc.position === "top" ? "Highest of suit" : cc.position === "bottom" ? "Lowest of suit" : "Only card of suit";
+            info.innerHTML = `<strong>${ownerName}</strong><div class="subtitle">${meaning}</div>`;
+            box.appendChild(info);
+          }
+          commArea.appendChild(box);
+        });
+      }
+
+      // Special Space Action Prompt
+      const spPanel = document.getElementById("specialActionPanel");
+      const spControls = document.getElementById("specialActionControls");
+      spControls.innerHTML = "";
+      if (g.pendingSpecialAction) {
+        spPanel.classList.remove("hidden");
+        document.getElementById("specialActionDesc").textContent = g.pendingSpecialAction.description;
+
+        if (g.pendingSpecialAction.type === "scooter" && me.seat === g.pendingSpecialAction.actorSeat) {
+          roomState.players.forEach(target => {
+            if (target.seat !== me.seat) {
+              const eligible = me.hand.filter(c => c.id !== "helicopter-4");
+              if (eligible.length > 0) {
+                const btn = document.createElement("button");
+                btn.className = "btn-amber btn-sm";
+                btn.textContent = `Swap ${SUITS[eligible[0].suit].label} ${eligible[0].value} with ${target.name}`;
+                btn.onclick = () => executeScooterSwap(target.seat, eligible[0].id);
+                spControls.appendChild(btn);
+              }
             }
           });
-          await saveRoomUpdate(resolvingRoom);
-          maybeScheduleTrickResolution(resolvingRoom);
+        } else if (g.pendingSpecialAction.type === "jeep" && me.jeepSubmitted.length === 0) {
+          const btn = document.createElement("button");
+          btn.className = "btn-amber btn-sm";
+          btn.textContent = "Submit 2 Non-Communicated Cards to Jeep Pool";
+          btn.onclick = () => submitJeepCards(me.seat);
+          spControls.appendChild(btn);
+        } else if (g.pendingSpecialAction.type === "paragliding_init" && !me.reserveCard) {
+          const btn = document.createElement("button");
+          btn.className = "btn-amber btn-sm";
+          btn.textContent = `Place First Card (${SUITS[me.hand[0].suit].label} ${me.hand[0].value}) Face-Down as Reserve`;
+          btn.onclick = () => setParaglidingReserve(me.seat, me.hand[0].id);
+          spControls.appendChild(btn);
         }
-      }
-
-      // =========================================================================
-      // 8. SONAR COMMUNICATION TOKEN MODAL
-      // =========================================================================
-      function openCommModal(card) {
-        const modal = document.getElementById("comm-modal");
-        const preview = document.getElementById("comm-card-preview");
-        preview.innerHTML = renderCardHTML(card, { playable: false, dimmed: false });
-        state.commPos = "top";
-        document.querySelectorAll(".comm-opt-btn").forEach(function (btn) {
-          btn.classList.toggle("selected", btn.getAttribute("data-pos") === "top");
-        });
-        modal.classList.remove("hidden");
-      }
-
-      async function confirmCommSignal() {
-        const room = state.roomData;
-        const card = state.commCard;
-        const viewerId = getViewerId();
-        if (!room || !card) return;
-
-        const updatedPlayers = room.players.map(function (p) {
-          if (p.id !== viewerId) return p;
-          return Object.assign({}, p, {
-            commUsed: true,
-            commCard: card,
-            commPos: state.commPos
-          });
-        });
-
-        document.getElementById("comm-modal").classList.add("hidden");
-        state.commMode = false;
-        state.commCard = null;
-        await saveRoomUpdate(Object.assign({}, room, { players: updatedPlayers }));
-        showToast("Sonar communication signal placed!", "success");
-      }
-
-      // =========================================================================
-      // 9. UI RENDERING
-      // =========================================================================
-      function renderCardHTML(card, opts) {
-        const suit = SUITS[card.suit];
-        const classes = ["playing-card", suit.css];
-        if (opts && opts.handCard) classes.push("hand-card");
-        if (opts && opts.mini) classes.push("mini-card");
-        if (opts && opts.playable) classes.push("playable");
-        if (opts && opts.dimmed) classes.push("dimmed");
-        if (opts && opts.winner) classes.push("winner-glow");
-
-        return (
-          '<div class="' + classes.join(" ") + '" data-card-id="' + card.id + '">' +
-            '<div class="card-corner"><span>' + card.value + "</span><span>" + suit.symbol + "</span></div>" +
-            '<div class="card-center">' +
-              '<div class="card-center-num">' + card.value + "</div>" +
-              '<div class="card-center-suit">' + suit.short + "</div>" +
-            "</div>" +
-            '<div class="card-corner bottom"><span>' + card.value + "</span><span>" + suit.symbol + "</span></div>" +
-          "</div>"
-        );
-      }
-
-      function renderFaceDownFan(count) {
-        if (count <= 0) {
-          return '<div style="font-size:0.72rem; color:#64748b; padding:6px 0;">0 cards left</div>';
-        }
-        let backs = "";
-        const shown = Math.min(count, 13);
-        for (let i = 0; i < shown; i++) {
-          backs += '<div class="card-back-mini"></div>';
-        }
-        return (
-          '<div class="facedown-fan">' +
-            backs +
-            '<span class="badge badge-slate" style="margin-left:8px;">' + count + "</span>" +
-          "</div>"
-        );
-      }
-
-      function renderCommBadge(player) {
-        if (!player.commUsed || !player.commCard) return "";
-        const labels = { top: "▲ HIGHEST", only: "● ONLY", bottom: "▼ LOWEST" };
-        return (
-          '<div style="margin-top:8px; display:flex; flex-direction:column; align-items:center; gap:4px;">' +
-            renderCardHTML(player.commCard, { mini: true }) +
-            '<span class="badge badge-sky" style="font-size:0.62rem;">' + (labels[player.commPos] || "SONAR") + "</span>" +
-          "</div>"
-        );
-      }
-
-      function renderHome() {
-        return (
-          '<div class="center-wrap">' +
-            '<div class="panel auth-card">' +
-              '<div style="text-align:center;">' +
-                '<div style="display:flex; justify-content:center; gap:8px; flex-wrap:wrap; margin-bottom:10px;">' +
-                  '<span class="badge badge-sky">3-Player Trick-Taking</span>' +
-                  '<span class="badge badge-emerald"><span class="dot-pulse"></span> Ready to Play</span>' +
-                "</div>" +
-                "<h1>The Crew</h1>" +
-                '<div class="subtitle">Journey to the End of the Earth</div>' +
-                '<p class="muted-desc">40-card deep sea deck (Pink, Green, Blue, Yellow 1–9 + Submarine Trumps 1–4). 13 private cards dealt to each diver.</p>' +
-              "</div>" +
-
-              '<div class="field-group">' +
-                '<label class="field-label" for="inp-name">Your Diver Name / Callsign</label>' +
-                '<input id="inp-name" type="text" maxlength="18" placeholder="e.g. Captain Nemo" value="' + escapeHtml(state.playerName) + '" />' +
-              "</div>" +
-
-              '<div style="margin-top:16px;">' +
-                '<button id="btn-create-online" class="btn-primary">Create Online Room (Invite Friends)</button>' +
-              "</div>" +
-
-              '<div class="divider">Or Join a Friend\'s Room</div>' +
-
-              '<div class="join-row">' +
-                '<input id="inp-code" class="code-input" type="text" maxlength="6" placeholder="CODE" value="' + escapeHtml(state.roomCode) + '" />' +
-                '<button id="btn-join-online" class="btn-secondary" style="white-space:nowrap;">Join Room</button>' +
-              "</div>" +
-
-              '<div style="margin-top:18px; padding-top:14px; border-top:1px solid #1e293b;">' +
-                '<button id="btn-local-mode" class="btn-subtle">Practice / Pass &amp; Play on This Device</button>' +
-              "</div>" +
-            "</div>" +
-          "</div>"
-        );
-      }
-
-      function renderLobby() {
-        const room = state.roomData;
-        const shareUrl = (function () {
-          try {
-            const u = new URL(window.location.href);
-            u.searchParams.set("room", room.roomCode);
-            return u.toString();
-          } catch (e) {
-            return room.roomCode;
-          }
-        })();
-
-        let seatsHtml = "";
-        for (let i = 0; i < 3; i++) {
-          const p = room.players[i];
-          if (p) {
-            const isMe = p.id === mySessionId;
-            seatsHtml +=
-              '<div class="seat-item ' + (isMe ? "me" : "") + '">' +
-                '<div style="display:flex; align-items:center;">' +
-                  '<div class="seat-avatar">P' + (i + 1) + "</div>" +
-                  "<div>" +
-                    '<div style="font-weight:800; font-size:0.95rem;">' +
-                      escapeHtml(p.name) +
-                      (isMe ? ' <span class="badge badge-sky" style="margin-left:6px;">You</span>' : "") +
-                    "</div>" +
-                    '<div style="font-size:0.74rem; color:#34d399; margin-top:2px;">Connected &amp; Ready</div>' +
-                  "</div>" +
-                "</div>" +
-              "</div>";
-          } else {
-            seatsHtml +=
-              '<div class="seat-item empty">' +
-                '<div style="display:flex; align-items:center;">' +
-                  '<div class="seat-avatar empty">P' + (i + 1) + "</div>" +
-                  "<div>" +
-                    '<div style="font-weight:700; font-size:0.9rem; color:#94a3b8;">Waiting for crewmate...</div>' +
-                    '<div style="font-size:0.72rem; color:#64748b;">Share room code to fill Seat ' + (i + 1) + "</div>" +
-                  "</div>" +
-                "</div>" +
-              "</div>";
-          }
-        }
-
-        const ready = room.players.length === 3;
-
-        return (
-          '<div class="center-wrap">' +
-            '<div class="panel lobby-card">' +
-              '<div style="display:flex; justify-content:space-between; align-items:flex-start; gap:10px;">' +
-                "<div>" +
-                  '<span class="badge badge-sky">Crew Briefing Room</span>' +
-                  '<h1 style="font-size:1.55rem; margin-top:6px;">Expedition Lobby</h1>' +
-                "</div>" +
-                '<button id="btn-leave" class="btn-secondary btn-sm">Leave</button>' +
-              "</div>" +
-
-              '<div class="invite-box">' +
-                '<div class="invite-top">' +
-                  "<div>" +
-                    '<div style="font-size:0.68rem; font-weight:800; text-transform:uppercase; color:#94a3b8;">Room Invite Code</div>' +
-                    '<div class="room-code-display">' + room.roomCode + "</div>" +
-                  "</div>" +
-                  '<div style="display:flex; gap:8px;">' +
-                    '<button id="btn-copy-code" class="btn-primary btn-sm" style="width:auto;">Copy Code</button>' +
-                    '<button id="btn-copy-link" data-url="' + escapeHtml(shareUrl) + '" class="btn-secondary btn-sm">Copy Link</button>' +
-                  "</div>" +
-                "</div>" +
-                '<div style="font-size:0.74rem; color:#94a3b8; margin-top:8px;">' +
-                  "Send this code or link to your 2 friends so all 3 players sit at the table." +
-                "</div>" +
-              "</div>" +
-
-              '<div style="font-size:0.74rem; font-weight:800; text-transform:uppercase; color:#94a3b8; display:flex; justify-content:space-between;">' +
-                "<span>Crew Seated (" + room.players.length + "/3)</span>" +
-                "<span>40-Card Deck</span>" +
-              "</div>" +
-
-              '<div class="seat-list">' + seatsHtml + "</div>" +
-
-              '<button id="btn-deal" class="btn-primary" ' + (ready ? "" : "disabled") + ">" +
-                (ready ? "Shuffle & Deal 13 Cards Each" : "Waiting for " + (3 - room.players.length) + " More Player(s)...") +
-              "</button>" +
-            "</div>" +
-          "</div>"
-        );
-      }
-
-      function renderTable() {
-        const room = state.roomData;
-        const viewerId = getViewerId();
-        const me = room.players.find(function (p) { return p.id === viewerId; });
-
-        if (!me) {
-          return (
-            '<div class="center-wrap">' +
-              '<div class="panel auth-card" style="text-align:center;">' +
-                "<h2>Room Full (3/3 Players)</h2>" +
-                '<p class="muted-desc" style="margin-bottom:16px;">All 3 submarine seats are already occupied.</p>' +
-                '<button id="btn-leave" class="btn-primary">Return Home</button>' +
-              "</div>" +
-            "</div>"
-          );
-        }
-
-        const leftOpp = room.players.find(function (p) { return p.seat === (me.seat + 1) % 3; });
-        const rightOpp = room.players.find(function (p) { return p.seat === (me.seat + 2) % 3; });
-        const myHand = room.hands[viewerId] || [];
-        const isMyTurn = room.status === "playing" && room.turnPlayerId === viewerId;
-        const legalIds = isMyTurn ? getPlayableCardIds(myHand, room.currentTrick) : new Set();
-        const activePlayer = room.players.find(function (p) { return p.id === room.turnPlayerId; });
-        const ledSuit = room.currentTrick && room.currentTrick.length > 0 ? SUITS[room.currentTrick[0].card.suit] : null;
-
-        function renderOpponentBox(opp, sideLabel) {
-          if (!opp) return "";
-          const oppHandCount = (room.hands[opp.id] || []).length;
-          const oppTurn = room.status === "playing" && room.turnPlayerId === opp.id;
-          const isCmd = room.commanderId === opp.id;
-
-          return (
-            '<div class="opponent-box ' + (oppTurn ? "active-turn" : "") + '">' +
-              '<div style="display:flex; gap:6px; flex-wrap:wrap; justify-content:center; margin-bottom:4px;">' +
-                '<span class="badge badge-slate">' + sideLabel + "</span>" +
-                (isCmd ? '<span class="badge badge-amber">Commander</span>' : "") +
-              "</div>" +
-              '<div style="font-weight:800; font-size:0.95rem;">' + escapeHtml(opp.name) + "</div>" +
-              renderFaceDownFan(oppHandCount) +
-              '<div class="side-pile-pill">Won Tricks Pile: <strong style="color:#fff;">' + (opp.tricksWon || 0) + "</strong></div>" +
-              renderCommBadge(opp) +
-            "</div>"
-          );
-        }
-
-        function renderCenterSlot(player, fallbackLabel) {
-          const play = (room.currentTrick || []).find(function (t) { return t.playerId === player.id; });
-          const isWin = room.winnerBanner && room.winnerBanner.winnerId === player.id;
-          const waitingHere = room.status === "playing" && room.turnPlayerId === player.id;
-
-          return (
-            '<div class="slot-col">' +
-              '<div class="slot-name">' + escapeHtml(player.name) + (player.id === viewerId ? " (You)" : "") + "</div>" +
-              (play
-                ? renderCardHTML(play.card, { winner: isWin })
-                : '<div class="empty-slot ' + (waitingHere ? "waiting-here" : "") + '">' +
-                    (waitingHere ? "Turn..." : fallbackLabel) +
-                  "</div>") +
-            "</div>"
-          );
-        }
-
-        let statusBadgeHtml = "";
-        if (room.status === "resolving" && room.winnerBanner) {
-          statusBadgeHtml =
-            '<span class="badge badge-emerald">' +
-              escapeHtml(room.winnerBanner.winnerName) + " wins trick! Sweeping to side..." +
-            "</span>";
-        } else if (room.status === "finished") {
-          statusBadgeHtml = '<span class="badge badge-sky">All 13 Tricks Complete! Click "New Deal"</span>';
-        } else if (isMyTurn) {
-          statusBadgeHtml = '<span class="badge badge-sky" style="background:#38bdf8; color:#04101e;">YOUR TURN — Play a card</span>';
-        } else {
-          statusBadgeHtml = '<span class="badge badge-slate">Waiting for ' + escapeHtml(activePlayer ? activePlayer.name : "...") + "</span>";
-        }
-
-        let localSeatSwitcher = "";
-        if (state.mode === "local") {
-          localSeatSwitcher =
-            '<div style="display:flex; gap:4px; background:#020813; padding:3px; border-radius:10px; border:1px solid #334155;">' +
-            room.players
-              .map(function (p, idx) {
-                const active = state.localSeat === idx;
-                return (
-                  '<button data-seat="' + idx + '" class="btn-sm" style="padding:4px 8px; ' +
-                  (active ? "background:#38bdf8; color:#04101e;" : "background:transparent; color:#94a3b8;") +
-                  '">P' + (idx + 1) + "</button>"
-                );
-              })
-              .join("") +
-            "</div>";
-        }
-
-        const totalTricks = room.players.reduce(function (sum, p) { return sum + (p.tricksWon || 0); }, 0);
-
-        return (
-          '<header class="game-header">' +
-            "<div>" +
-              '<div style="display:flex; align-items:center; gap:8px;">' +
-                '<strong style="font-size:1rem;">The Crew</strong>' +
-                '<span class="badge badge-sky">' + room.roomCode + "</span>" +
-                '<span style="font-size:0.75rem; color:#94a3b8;">Deal #' + (room.dealNumber || 1) + "</span>" +
-              "</div>" +
-              '<div style="font-size:0.7rem; color:#64748b; margin-top:2px;">1 card set aside face-down &bull; 39 cards dealt (13 each)</div>' +
-            "</div>" +
-            '<div class="header-actions">' +
-              localSeatSwitcher +
-              (room.lastTrick ? '<button id="btn-last-trick" class="btn-secondary btn-sm">Last Trick</button>' : "") +
-              '<button id="btn-new-deal" class="btn-secondary btn-sm" style="border-color:#2dd4bf; color:#5eead4;">New Deal</button>' +
-              '<button id="btn-leave" class="btn-secondary btn-sm">Exit</button>' +
-            "</div>" +
-          "</header>" +
-
-          '<section class="opponents-grid">' +
-            renderOpponentBox(leftOpp, "Left Crewmate") +
-            renderOpponentBox(rightOpp, "Right Crewmate") +
-          "</section>" +
-
-          '<main class="table-mat">' +
-            '<div class="table-status-bar">' +
-              statusBadgeHtml +
-              '<div style="display:flex; align-items:center; gap:6px; font-size:0.74rem; color:#94a3b8;">' +
-                "<span>Led Suit:</span>" +
-                (ledSuit
-                  ? '<span class="badge badge-sky">' + ledSuit.name + "</span>"
-                  : '<span style="color:#cbd5e1; font-weight:700;">Any (Lead)</span>') +
-              "</div>" +
-            "</div>" +
-
-            '<div class="trick-slots">' +
-              renderCenterSlot(leftOpp, "Left") +
-              renderCenterSlot(me, "Your Play") +
-              renderCenterSlot(rightOpp, "Right") +
-            "</div>" +
-
-            '<div class="table-footer-bar">' +
-              "<span>Completed Tricks Swept: <strong style='color:#fff;'>" + totalTricks + " / 13</strong></span>" +
-              "<span>Submarine (Black 1–4) = Trump</span>" +
-            "</div>" +
-          "</main>" +
-
-          '<section class="hand-panel ' + (isMyTurn ? "my-turn" : "") + '">' +
-            '<div class="hand-header">' +
-              '<div style="display:flex; align-items:center; gap:8px; flex-wrap:wrap;">' +
-                '<strong style="font-size:0.95rem;">' + escapeHtml(me.name) + " (" + myHand.length + " cards)</strong>" +
-                (room.commanderId === me.id ? '<span class="badge badge-amber">Commander (Black 4)</span>' : "") +
-                '<span class="side-pile-pill" style="margin-top:0;">Your Won Tricks Pile: <strong style="color:#fff;">' + (me.tricksWon || 0) + "</strong></span>" +
-              "</div>" +
-
-              (!me.commUsed
-                ? '<button id="btn-toggle-comm" class="btn-secondary btn-sm">' +
-                    (state.commMode ? "Cancel Sonar Token" : "Use Sonar Token (1 Left)") +
-                  "</button>"
-                : '<span class="badge badge-slate">Sonar Token Used</span>') +
-            "</div>" +
-
-            (state.commMode
-              ? '<div style="margin-bottom:10px; padding:8px 12px; border-radius:10px; background:rgba(56,189,248,0.14); border:1px solid rgba(56,189,248,0.4); font-size:0.76rem; color:#bae6fd;">' +
-                  "Sonar Mode: Tap any Pink, Green, Blue, or Yellow card in your hand to reveal its position." +
-                "</div>"
-              : "") +
-
-            (me.commUsed && me.commCard
-              ? '<div style="margin-bottom:10px; display:flex; align-items:center; gap:10px;">' +
-                  '<span style="font-size:0.75rem; color:#7dd3fc; font-weight:700;">Your Active Sonar Card:</span>' +
-                  renderCommBadge(me) +
-                "</div>"
-              : "") +
-
-            '<div class="hand-cards-wrap">' +
-              (myHand.length > 0
-                ? myHand
-                    .map(function (c) {
-                      const canPlay = state.commMode ? c.suit !== "black" : isMyTurn && legalIds.has(c.id);
-                      const dimmed = state.commMode ? c.suit === "black" : isMyTurn && !legalIds.has(c.id);
-                      return renderCardHTML(c, { handCard: true, playable: canPlay, dimmed: dimmed });
-                    })
-                    .join("")
-                : '<div style="padding:24px; color:#94a3b8; font-size:0.85rem;">All 13 cards played for this round!</div>') +
-            "</div>" +
-          "</section>"
-        );
-      }
-
-      function render() {
-        const app = document.getElementById("app");
-        if (!app) return;
-        if (state.mode === "home" || !state.roomData) {
-          app.innerHTML = renderHome();
-        } else if (state.roomData.status === "lobby") {
-          app.innerHTML = renderLobby();
-        } else {
-          app.innerHTML = renderTable();
-        }
-        bindEvents();
-      }
-
-      // =========================================================================
-      // 10. EVENT BINDING
-      // =========================================================================
-      function bindEvents() {
-        const inpName = document.getElementById("inp-name");
-        if (inpName) {
-          inpName.addEventListener("input", function (e) {
-            state.playerName = e.target.value;
-          });
-        }
-
-        const inpCode = document.getElementById("inp-code");
-        if (inpCode) {
-          inpCode.addEventListener("input", function (e) {
-            state.roomCode = e.target.value.toUpperCase();
-          });
-        }
-
-        const btnCreate = document.getElementById("btn-create-online");
-        if (btnCreate) btnCreate.addEventListener("click", handleCreateOnlineRoom);
-
-        const btnJoin = document.getElementById("btn-join-online");
-        if (btnJoin) btnJoin.addEventListener("click", handleJoinOnlineRoom);
-
-        const btnLocal = document.getElementById("btn-local-mode");
-        if (btnLocal) btnLocal.addEventListener("click", handleStartLocalPassAndPlay);
-
-        const btnLeave = document.getElementById("btn-leave");
-        if (btnLeave) btnLeave.addEventListener("click", leaveRoom);
-
-        const btnCopyCode = document.getElementById("btn-copy-code");
-        if (btnCopyCode) {
-          btnCopyCode.addEventListener("click", function () {
-            copyText(state.roomData.roomCode, "Room code copied!");
-          });
-        }
-
-        const btnCopyLink = document.getElementById("btn-copy-link");
-        if (btnCopyLink) {
-          btnCopyLink.addEventListener("click", function () {
-            copyText(btnCopyLink.getAttribute("data-url"), "Shareable invite link copied!");
-          });
-        }
-
-        const btnDeal = document.getElementById("btn-deal");
-        if (btnDeal) btnDeal.addEventListener("click", dealNewRound);
-
-        const btnNewDeal = document.getElementById("btn-new-deal");
-        if (btnNewDeal) btnNewDeal.addEventListener("click", dealNewRound);
-
-        const btnToggleComm = document.getElementById("btn-toggle-comm");
-        if (btnToggleComm) {
-          btnToggleComm.addEventListener("click", function () {
-            state.commMode = !state.commMode;
-            state.commCard = null;
-            render();
-          });
-        }
-
-        const btnLastTrick = document.getElementById("btn-last-trick");
-        if (btnLastTrick) {
-          btnLastTrick.addEventListener("click", function () {
-            const last = state.roomData && state.roomData.lastTrick;
-            if (!last) return;
-            const body = document.getElementById("last-trick-body");
-            body.innerHTML =
-              '<div style="text-align:center; color:#34d399; font-weight:800; font-size:0.88rem; margin-bottom:12px;">' +
-                "Won by " + escapeHtml(last.winnerName) +
-              "</div>" +
-              '<div class="trick-slots">' +
-                last.plays
-                  .map(function (p) {
-                    return (
-                      '<div class="slot-col">' +
-                        '<div class="slot-name">' + escapeHtml(p.playerName) + "</div>" +
-                        renderCardHTML(p.card, { winner: p.playerId === last.winnerId }) +
-                      "</div>"
-                    );
-                  })
-                  .join("") +
-              "</div>";
-            document.getElementById("last-trick-modal").classList.remove("hidden");
-          });
-        }
-
-        document.querySelectorAll("[data-seat]").forEach(function (btn) {
-          btn.addEventListener("click", function () {
-            state.localSeat = Number(btn.getAttribute("data-seat"));
-            state.commMode = false;
-            render();
-          });
-        });
-
-        document.querySelectorAll(".hand-card").forEach(function (cardEl) {
-          cardEl.addEventListener("click", function () {
-            handlePlayCard(cardEl.getAttribute("data-card-id"));
-          });
-        });
-      }
-
-      // Static modal listeners
-      document.getElementById("close-last-trick-btn").addEventListener("click", function () {
-        document.getElementById("last-trick-modal").classList.add("hidden");
-      });
-
-      document.getElementById("close-comm-btn").addEventListener("click", function () {
-        document.getElementById("comm-modal").classList.add("hidden");
-        state.commCard = null;
-        render();
-      });
-
-      document.querySelectorAll(".comm-opt-btn").forEach(function (btn) {
-        btn.addEventListener("click", function () {
-          state.commPos = btn.getAttribute("data-pos");
-          document.querySelectorAll(".comm-opt-btn").forEach(function (b) {
-            b.classList.toggle("selected", b === btn);
-          });
-        });
-      });
-
-      document.getElementById("confirm-comm-btn").addEventListener("click", confirmCommSignal);
-
-      // Boot immediately on DOMContentLoaded
-      if (document.readyState === "loading") {
-        document.addEventListener("DOMContentLoaded", render);
       } else {
-        render();
+        spPanel.classList.add("hidden");
       }
-    })();
+
+      // Opponents
+      const oppArea = document.getElementById("opponentsArea");
+      oppArea.innerHTML = "";
+      roomState.players.forEach(p => {
+        if (p.seat === me.seat) return;
+        const isTurn = g.turnSeat === p.seat && !g.trickPause;
+        const box = document.createElement("div");
+        box.className = `seat-box ${isTurn ? "active-turn" : ""}`;
+        box.innerHTML = `
+          <div class="space-between">
+            <div>
+              <strong>${p.name}</strong> ${p.seat === g.guideSeat ? "🧭 (Guide)" : ""}
+              ${isTurn ? `<span class="badge warn" style="margin-left:6px;">Turn to Play</span>` : ""}
+            </div>
+            <div class="subtitle">Cards: <strong>${p.hand.length}</strong> • Tricks Won: <strong>${p.tricksWon}</strong></div>
+          </div>
+        `;
+        oppArea.appendChild(box);
+      });
+
+      // Center Trick Table
+      const turnPlayer = roomState.players[g.turnSeat];
+      document.getElementById("turnPromptTitle").textContent = g.trickPause
+        ? "Resolving Trick..."
+        : `Turn: ${turnPlayer ? turnPlayer.name : ""} ${turnPlayer?.seat === me.seat ? "(YOUR TURN)" : ""}`;
+
+      const leadBadge = document.getElementById("leadSuitBadge");
+      if (g.currentTrick.length > 0) {
+        const ls = SUITS[g.currentTrick[0].card.suit];
+        leadBadge.textContent = `Must Follow: ${ls.symbol} ${ls.label}`;
+      } else {
+        leadBadge.textContent = "Any Suit May Lead";
+      }
+
+      const table = document.getElementById("trickTable");
+      table.innerHTML = "";
+      if (g.currentTrick.length === 0) {
+        table.innerHTML = `<div class="subtitle">Waiting for ${turnPlayer?.name || "Guide"} to lead a card...</div>`;
+      } else {
+        g.currentTrick.forEach(play => {
+          const slot = document.createElement("div");
+          slot.className = "trick-slot";
+          slot.appendChild(createCardElement(play.card, false));
+          const lbl = document.createElement("div");
+          lbl.className = "trick-slot-label";
+          lbl.textContent = play.playerName;
+          slot.appendChild(lbl);
+          table.appendChild(slot);
+        });
+      }
+
+      // Your Hand
+      const myTurn = g.turnSeat === me.seat && !g.trickPause;
+      document.getElementById("myHandPanel").classList.toggle("active-turn", myTurn);
+      document.getElementById("mySeatHeader").textContent = `${me.name}'s Hand ${me.seat === g.guideSeat ? "🧭 (Guide)" : ""} • Tricks Won: ${me.tricksWon}`;
+
+      // Paragliding Reserve Display
+      const resArea = document.getElementById("myReserveArea");
+      if (roomState.settings.mode === "paragliding" && me.reserveCard) {
+        resArea.classList.remove("hidden");
+        resArea.innerHTML = `<div class="subtitle" style="margin-bottom:4px;">🪂 Paragliding Face-Down Reserve (Played on Final Trick):</div>`;
+        const isLastTrick = g.trickNumber === g.totalTricks;
+        const rCard = createCardElement(me.reserveCard, isLastTrick && myTurn, "RESERVE");
+        if (isLastTrick && myTurn) {
+          rCard.onclick = () => playCard(me.reserveCard.id);
+        }
+        resArea.appendChild(rCard);
+      } else {
+        resArea.classList.add("hidden");
+      }
+
+      const myCardsBox = document.getElementById("myHandCards");
+      myCardsBox.innerHTML = "";
+      me.hand.forEach(card => {
+        const legal = isCardLegalToPlay(me, card);
+        const commInfo = g.communicatedCards.find(c => c.seat === me.seat && c.card.id === card.id && !c.played);
+        const el = createCardElement(
+          card,
+          legal,
+          commInfo ? "REMINDER" : null,
+          commInfo ? commInfo.position : null
+        );
+        if (!legal && myTurn) {
+          el.classList.add("unplayable");
+        }
+        if (legal) {
+          el.onclick = () => playCard(card.id);
+        }
+        myCardsBox.appendChild(el);
+      });
+    }
+
+    // Boot
+    render();
   </script>
 </body>
 </html>

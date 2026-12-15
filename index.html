@@ -6,21 +6,17 @@
   <title>The Crew: Journey to the Ends of the Earth</title>
   <style>
     :root {
-      --bg-deep: #060b16;
-      --bg-mid: #0d172a;
-      --panel-bg: rgba(15, 23, 42, 0.92);
+      --bg-deep: #040d1a;
+      --bg-mid: #081b33;
+      --panel-bg: rgba(11, 25, 48, 0.92);
       --panel-border: rgba(56, 189, 248, 0.25);
-      --text-main: #f8fafc;
+      --text-main: #f1f5f9;
       --text-muted: #94a3b8;
       --accent-sky: #38bdf8;
+      --accent-teal: #2dd4bf;
       --accent-amber: #fbbf24;
       --accent-emerald: #34d399;
       --accent-rose: #fb7185;
-      --suit-pink: #ec4899;
-      --suit-blue: #3b82f6;
-      --suit-green: #10b981;
-      --suit-yellow: #eab308;
-      --suit-heli: #1e293b;
     }
 
     * {
@@ -31,7 +27,7 @@
 
     body {
       font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, Helvetica, Arial, sans-serif;
-      background: radial-gradient(circle at top, #13223f 0%, var(--bg-deep) 75%);
+      background: radial-gradient(circle at 50% 0%, #0f294a 0%, var(--bg-mid) 45%, var(--bg-deep) 100%);
       color: var(--text-main);
       min-height: 100vh;
       line-height: 1.45;
@@ -39,23 +35,24 @@
     }
 
     .container {
-      max-width: 1120px;
+      max-width: 1060px;
       margin: 0 auto;
     }
 
     .panel {
       background: var(--panel-bg);
       border: 1px solid var(--panel-border);
-      border-radius: 14px;
-      padding: 18px;
+      border-radius: 16px;
+      padding: 18px 20px;
       margin-bottom: 14px;
-      box-shadow: 0 10px 30px rgba(0, 0, 0, 0.45);
+      box-shadow: 0 12px 32px rgba(0, 0, 0, 0.5);
+      backdrop-filter: blur(8px);
     }
 
     h1 {
-      font-size: 1.55rem;
+      font-size: 1.45rem;
       font-weight: 800;
-      letter-spacing: 0.02em;
+      letter-spacing: 0.01em;
       color: #fff;
       display: flex;
       align-items: center;
@@ -63,23 +60,23 @@
     }
 
     h2 {
-      font-size: 1.1rem;
+      font-size: 1.05rem;
       font-weight: 700;
       margin-bottom: 10px;
       color: var(--accent-sky);
     }
 
     h3 {
-      font-size: 0.95rem;
+      font-size: 0.92rem;
       font-weight: 700;
-      margin-bottom: 8px;
+      margin-bottom: 6px;
       color: #e2e8f0;
     }
 
     .subtitle {
       color: var(--text-muted);
-      font-size: 0.88rem;
-      margin-top: 4px;
+      font-size: 0.85rem;
+      margin-top: 2px;
     }
 
     .badge {
@@ -88,34 +85,34 @@
       gap: 6px;
       font-size: 0.75rem;
       font-weight: 700;
-      padding: 4px 10px;
+      padding: 4px 11px;
       border-radius: 999px;
-      background: rgba(52, 211, 153, 0.15);
-      color: var(--accent-emerald);
-      border: 1px solid rgba(52, 211, 153, 0.35);
+      background: rgba(45, 212, 191, 0.14);
+      color: var(--accent-teal);
+      border: 1px solid rgba(45, 212, 191, 0.35);
     }
 
-    .badge.warn {
-      background: rgba(251, 191, 36, 0.15);
+    .badge.amber {
+      background: rgba(251, 191, 36, 0.14);
       color: var(--accent-amber);
       border-color: rgba(251, 191, 36, 0.35);
     }
 
     .grid-2 {
       display: grid;
-      grid-template-columns: repeat(auto-fit, minmax(300px, 1fr));
+      grid-template-columns: repeat(auto-fit, minmax(290px, 1fr));
       gap: 14px;
     }
 
     .grid-3 {
       display: grid;
-      grid-template-columns: repeat(auto-fit, minmax(220px, 1fr));
+      grid-template-columns: repeat(auto-fit, minmax(210px, 1fr));
       gap: 12px;
     }
 
     label {
       display: block;
-      font-size: 0.82rem;
+      font-size: 0.8rem;
       font-weight: 600;
       color: var(--text-muted);
       margin-bottom: 5px;
@@ -125,27 +122,28 @@
     input[type="number"],
     select {
       width: 100%;
-      background: rgba(2, 6, 23, 0.8);
-      border: 1px solid rgba(148, 163, 184, 0.3);
+      background: rgba(4, 13, 26, 0.85);
+      border: 1px solid rgba(56, 189, 248, 0.28);
       color: #fff;
       padding: 10px 12px;
-      border-radius: 9px;
-      font-size: 0.95rem;
+      border-radius: 10px;
+      font-size: 0.92rem;
       outline: none;
     }
 
     input:focus, select:focus {
       border-color: var(--accent-sky);
+      box-shadow: 0 0 0 2px rgba(56, 189, 248, 0.18);
     }
 
     button {
       cursor: pointer;
       border: none;
-      border-radius: 9px;
+      border-radius: 10px;
       padding: 10px 16px;
-      font-size: 0.9rem;
+      font-size: 0.88rem;
       font-weight: 700;
-      transition: transform 0.1s ease, opacity 0.15s ease, background 0.15s ease;
+      transition: transform 0.12s ease, opacity 0.15s ease, box-shadow 0.15s ease;
     }
 
     button:hover:not(:disabled) {
@@ -153,39 +151,37 @@
     }
 
     button:disabled {
-      opacity: 0.45;
+      opacity: 0.42;
       cursor: not-allowed;
     }
 
     .btn-primary {
       background: linear-gradient(135deg, #0284c7, #2563eb);
       color: #fff;
+      box-shadow: 0 4px 14px rgba(37, 99, 235, 0.35);
     }
 
     .btn-emerald {
       background: linear-gradient(135deg, #059669, #10b981);
       color: #fff;
+      box-shadow: 0 4px 14px rgba(16, 185, 129, 0.3);
     }
 
     .btn-amber {
-      background: linear-gradient(135deg, #d97706, #f59e0b);
-      color: #090d16;
-    }
-
-    .btn-rose {
-      background: linear-gradient(135deg, #e11d48, #f43f5e);
-      color: #fff;
+      background: linear-gradient(135deg, #d97706, #fbbf24);
+      color: #040d1a;
     }
 
     .btn-ghost {
-      background: rgba(148, 163, 184, 0.14);
+      background: rgba(56, 189, 248, 0.1);
       color: #e2e8f0;
-      border: 1px solid rgba(148, 163, 184, 0.25);
+      border: 1px solid rgba(56, 189, 248, 0.25);
     }
 
     .btn-sm {
-      padding: 6px 11px;
-      font-size: 0.8rem;
+      padding: 6px 12px;
+      font-size: 0.78rem;
+      border-radius: 8px;
     }
 
     .flex-row {
@@ -207,13 +203,13 @@
       display: none !important;
     }
 
-    /* Toggle Switches for Special Rounds */
+    /* Special Round Toggle Cards */
     .toggle-card {
       display: flex;
       align-items: flex-start;
       gap: 10px;
-      background: rgba(2, 6, 23, 0.55);
-      border: 1px solid rgba(148, 163, 184, 0.2);
+      background: rgba(4, 13, 26, 0.6);
+      border: 1px solid rgba(56, 189, 248, 0.2);
       border-radius: 10px;
       padding: 10px 12px;
       cursor: pointer;
@@ -221,224 +217,236 @@
 
     .toggle-card input[type="checkbox"] {
       margin-top: 3px;
-      width: 17px;
-      height: 17px;
+      width: 16px;
+      height: 16px;
       accent-color: var(--accent-sky);
       cursor: pointer;
     }
 
     .toggle-title {
       font-weight: 700;
-      font-size: 0.88rem;
-      color: #f1f5f9;
+      font-size: 0.86rem;
+      color: #f8fafc;
     }
 
     .toggle-desc {
-      font-size: 0.78rem;
+      font-size: 0.76rem;
       color: var(--text-muted);
       margin-top: 2px;
     }
 
-    /* Playing Cards */
-    .card {
-      width: 74px;
-      height: 106px;
-      border-radius: 10px;
-      padding: 7px;
+    /* =====================================================================
+       CLASSIC SATURATED PLAYING CARDS & FANNED HAND STYLING
+       ===================================================================== */
+    .playing-card {
+      width: 82px;
+      height: 118px;
+      border-radius: 11px;
+      padding: 7px 8px;
       display: inline-flex;
       flex-direction: column;
       justify-content: space-between;
-      font-weight: 800;
+      font-weight: 900;
       position: relative;
       user-select: none;
-      box-shadow: 0 4px 12px rgba(0, 0, 0, 0.45);
+      color: #ffffff;
       border: 2px solid rgba(255, 255, 255, 0.85);
-      transition: transform 0.15s ease, box-shadow 0.15s ease;
-      background: #fff;
+      box-shadow: -3px 6px 16px rgba(0, 0, 0, 0.55);
+      transition: transform 0.16s cubic-bezier(0.2, 0.8, 0.2, 1), box-shadow 0.16s ease, filter 0.16s ease;
+      text-shadow: 0 1px 3px rgba(0, 0, 0, 0.45);
+      flex-shrink: 0;
     }
 
-    .card.playable {
+    /* Saturated Suit Gradients */
+    .playing-card.pink {
+      background: linear-gradient(150deg, #f472b6 0%, #db2777 55%, #9d174d 100%);
+    }
+
+    .playing-card.blue {
+      background: linear-gradient(150deg, #60a5fa 0%, #2563eb 55%, #1e40af 100%);
+    }
+
+    .playing-card.green {
+      background: linear-gradient(150deg, #34d399 0%, #059669 55%, #065f46 100%);
+    }
+
+    .playing-card.yellow {
+      background: linear-gradient(150deg, #facc15 0%, #eab308 55%, #b45309 100%);
+    }
+
+    .playing-card.helicopter {
+      background: linear-gradient(150deg, #475569 0%, #1e293b 55%, #090d16 100%);
+      border-color: #cbd5e1;
+    }
+
+    /* Fanned Hand Layout */
+    .hand-fan {
+      display: flex;
+      justify-content: center;
+      align-items: flex-end;
+      flex-wrap: wrap;
+      padding: 18px 16px 8px 30px;
+      min-height: 145px;
+    }
+
+    .hand-fan .playing-card {
+      margin-left: -14px;
+    }
+
+    .hand-fan .playing-card:first-child {
+      margin-left: 0;
+    }
+
+    .playing-card.playable {
       cursor: pointer;
     }
 
-    .card.playable:hover {
-      transform: translateY(-8px);
-      box-shadow: 0 10px 20px rgba(56, 189, 248, 0.45);
+    .playing-card.playable:hover {
+      transform: translateY(-16px) scale(1.06);
+      z-index: 20;
+      box-shadow: 0 14px 26px rgba(56, 189, 248, 0.55);
+      border-color: #fff;
     }
 
-    .card.unplayable {
+    .playing-card.unplayable {
       opacity: 0.42;
+      filter: grayscale(0.45) brightness(0.8);
       cursor: not-allowed;
-      filter: grayscale(0.35);
     }
 
-    .card.selected {
-      transform: translateY(-10px);
+    .playing-card.selected {
+      transform: translateY(-16px) scale(1.05);
+      z-index: 20;
       outline: 3px solid var(--accent-amber);
     }
 
-    .card.pink {
-      background: linear-gradient(155deg, #fdf2f8, #fbcfe8);
-      color: #be185d;
-    }
-
-    .card.blue {
-      background: linear-gradient(155deg, #eff6ff, #bfdbfe);
-      color: #1d4ed8;
-    }
-
-    .card.green {
-      background: linear-gradient(155deg, #ecfdf5, #a7f3d0);
-      color: #047857;
-    }
-
-    .card.yellow {
-      background: linear-gradient(155deg, #fefce8, #fef08a);
-      color: #a16207;
-    }
-
-    .card.helicopter {
-      background: linear-gradient(155deg, #1e293b, #0f172a);
-      color: #f8fafc;
-      border-color: #94a3b8;
-    }
-
-    .card.facedown {
-      background: repeating-linear-gradient(
-        45deg,
-        #1e293b,
-        #1e293b 8px,
-        #0f172a 8px,
-        #0f172a 16px
-      );
-      color: #64748b;
-      border-color: #475569;
-      align-items: center;
-      justify-content: center;
-    }
-
-    .card-top {
+    .card-corner-top {
       display: flex;
       justify-content: space-between;
       align-items: center;
-      font-size: 1.05rem;
+      font-size: 1.15rem;
       line-height: 1;
     }
 
-    .card-center {
+    .card-watermark {
       text-align: center;
-      font-size: 1.45rem;
+      font-size: 1.95rem;
       line-height: 1;
+      opacity: 0.92;
+      filter: drop-shadow(0 2px 4px rgba(0, 0, 0, 0.35));
     }
 
-    .card-bottom {
+    .card-corner-bottom {
       display: flex;
       justify-content: space-between;
       align-items: center;
       font-size: 0.72rem;
       text-transform: uppercase;
-      letter-spacing: 0.03em;
+      letter-spacing: 0.04em;
+      opacity: 0.95;
     }
 
-    .card-tag {
+    .card-reminder-pill {
       position: absolute;
-      top: -8px;
+      top: -9px;
       right: -6px;
       background: #0f172a;
-      color: #fbbf24;
-      border: 1px solid #fbbf24;
+      color: var(--accent-amber);
+      border: 1.5px solid var(--accent-amber);
       border-radius: 6px;
-      font-size: 0.65rem;
+      font-size: 0.62rem;
       padding: 1px 5px;
       font-weight: 800;
+      text-shadow: none;
+      z-index: 5;
     }
 
-    /* Sonar / Communication Token Marker */
-    .comm-badge {
+    .sonar-marker {
       position: absolute;
       left: 50%;
       transform: translateX(-50%);
       background: #10b981;
-      color: #052e16;
-      font-size: 0.65rem;
+      color: #022c22;
+      font-size: 0.64rem;
       font-weight: 900;
-      padding: 2px 6px;
+      padding: 2px 7px;
       border-radius: 999px;
-      border: 1.5px solid #fff;
+      border: 1.5px solid #ffffff;
+      box-shadow: 0 2px 6px rgba(0, 0, 0, 0.5);
       white-space: nowrap;
-      z-index: 2;
+      text-shadow: none;
+      z-index: 6;
     }
-    .comm-badge.top { top: 4px; }
-    .comm-badge.middle { top: 50%; transform: translate(-50%, -50%); }
-    .comm-badge.bottom { bottom: 4px; }
+    .sonar-marker.top { top: 4px; }
+    .sonar-marker.middle { top: 50%; transform: translate(-50%, -50%); }
+    .sonar-marker.bottom { bottom: 4px; }
 
-    /* Table Area */
-    .trick-table {
-      min-height: 155px;
-      background: radial-gradient(circle, rgba(14, 116, 144, 0.22), rgba(2, 6, 23, 0.75));
-      border: 1px dashed rgba(56, 189, 248, 0.35);
-      border-radius: 14px;
-      padding: 16px;
+    /* Center Trick Arena */
+    .trick-arena {
+      min-height: 170px;
+      background: radial-gradient(circle, rgba(56, 189, 248, 0.14) 0%, rgba(4, 13, 26, 0.75) 80%);
+      border: 1px solid rgba(56, 189, 248, 0.25);
+      border-radius: 16px;
+      padding: 18px;
       display: flex;
       justify-content: center;
       align-items: center;
-      gap: 22px;
+      gap: 28px;
       flex-wrap: wrap;
-      margin: 12px 0;
+      margin: 10px 0;
     }
 
     .trick-slot {
       display: flex;
       flex-direction: column;
       align-items: center;
-      gap: 6px;
+      gap: 7px;
     }
 
-    .trick-slot-label {
+    .trick-slot-name {
       font-size: 0.8rem;
       font-weight: 700;
-      color: var(--text-muted);
+      color: #cbd5e1;
+      background: rgba(15, 23, 42, 0.8);
+      padding: 2px 10px;
+      border-radius: 999px;
+      border: 1px solid rgba(148, 163, 184, 0.2);
     }
 
-    .seat-box {
-      background: rgba(2, 6, 23, 0.65);
-      border: 1px solid rgba(148, 163, 184, 0.22);
+    /* Player Seat Cards */
+    .seat-card {
+      background: rgba(4, 13, 26, 0.65);
+      border: 1px solid rgba(56, 189, 248, 0.2);
       border-radius: 12px;
-      padding: 12px;
+      padding: 12px 14px;
+      transition: border-color 0.2s ease, box-shadow 0.2s ease;
     }
 
-    .seat-box.active-turn {
+    .seat-card.active-turn {
       border-color: var(--accent-amber);
-      box-shadow: 0 0 18px rgba(251, 191, 36, 0.22);
+      box-shadow: 0 0 20px rgba(251, 191, 36, 0.2);
     }
 
-    .hand-row {
-      display: flex;
-      flex-wrap: wrap;
-      gap: 8px;
-      margin-top: 8px;
-    }
-
-    .token-pill {
+    .token-dot {
       display: inline-flex;
       align-items: center;
       gap: 5px;
       padding: 4px 10px;
       border-radius: 999px;
-      font-size: 0.78rem;
+      font-size: 0.75rem;
       font-weight: 700;
     }
 
-    .token-green {
-      background: rgba(16, 185, 129, 0.2);
+    .token-dot.green {
+      background: rgba(16, 185, 129, 0.18);
       color: #34d399;
-      border: 1px solid #10b981;
+      border: 1px solid rgba(16, 185, 129, 0.5);
     }
 
-    .token-red {
-      background: rgba(244, 63, 94, 0.18);
+    .token-dot.red {
+      background: rgba(244, 63, 94, 0.16);
       color: #fb7185;
-      border: 1px solid #f43f5e;
+      border: 1px solid rgba(244, 63, 94, 0.45);
     }
 
     .banner-alert {
@@ -447,7 +455,7 @@
       color: #fde68a;
       padding: 10px 14px;
       border-radius: 10px;
-      font-size: 0.88rem;
+      font-size: 0.86rem;
       margin-bottom: 12px;
     }
 
@@ -457,37 +465,46 @@
       color: #fecdd3;
       padding: 10px 14px;
       border-radius: 10px;
-      font-size: 0.88rem;
+      font-size: 0.86rem;
       margin-bottom: 12px;
     }
 
-    /* Modal */
+    /* Modals */
     .modal-backdrop {
       position: fixed;
       inset: 0;
-      background: rgba(2, 6, 23, 0.82);
+      background: rgba(4, 13, 26, 0.84);
       display: flex;
       align-items: center;
       justify-content: center;
       padding: 16px;
       z-index: 50;
+      backdrop-filter: blur(4px);
     }
 
     .modal-card {
-      background: #0f172a;
-      border: 1px solid var(--panel-border);
-      border-radius: 14px;
+      background: #0b1930;
+      border: 1px solid rgba(56, 189, 248, 0.35);
+      border-radius: 16px;
       max-width: 560px;
       width: 100%;
       padding: 20px;
       max-height: 90vh;
       overflow-y: auto;
+      box-shadow: 0 20px 50px rgba(0, 0, 0, 0.7);
+    }
+
+    .modal-card-grid {
+      display: flex;
+      flex-wrap: wrap;
+      gap: 10px;
+      margin: 12px 0;
     }
   </style>
 </head>
 <body>
   <div class="container">
-    <!-- Header -->
+    <!-- Top Header -->
     <div class="panel space-between">
       <div>
         <h1>🧭 The Crew: Journey to the Ends of the Earth</h1>
@@ -506,20 +523,20 @@
     <div id="lobbyView">
       <div class="grid-2">
         <div class="panel">
-          <h2>1. Your Crew Member Profile</h2>
-          <label for="playerNameInput">Your Name</label>
+          <h2>1. Create a Room</h2>
+          <label for="playerNameInput">Your Crew Name</label>
           <input type="text" id="playerNameInput" placeholder="e.g., Tali" maxlength="18" />
           <p class="subtitle" style="margin-top:8px;">
-            Play online across devices with your 2 friends, or test all 3 seats locally on one screen.
+            Start a multiplayer room for you and 2 friends, or play all 3 hands locally on one screen.
           </p>
           <div class="flex-row" style="margin-top:14px;">
             <button class="btn-primary" onclick="createOnlineRoom()">Create Online Room</button>
-            <button class="btn-ghost" onclick="startLocalPassAndPlay()">Local 3-Player Pass & Play</button>
+            <button class="btn-ghost" onclick="startLocalPassAndPlay()">Local Pass & Play</button>
           </div>
         </div>
 
         <div class="panel">
-          <h2>2. Join an Existing Room</h2>
+          <h2>2. Join with Room Code</h2>
           <label for="roomCodeInput">5-Character Room Code</label>
           <input type="text" id="roomCodeInput" placeholder="e.g., CREW7" maxlength="6" style="text-transform:uppercase;" />
           <div class="flex-row" style="margin-top:14px;">
@@ -529,11 +546,11 @@
       </div>
     </div>
 
-    <!-- WAITING & ROUND SETUP VIEW -->
+    <!-- LOBBY & ROUND SETUP VIEW -->
     <div id="setupView" class="hidden">
       <div class="panel space-between">
         <div>
-          <h2>Room Code: <span id="displayRoomCode" style="color:#fbbf24;letter-spacing:0.1em;">-----</span></h2>
+          <h2>Room Code: <span id="displayRoomCode" style="color:#fbbf24;letter-spacing:0.12em;">-----</span></h2>
           <div class="subtitle" id="playerCountText">Waiting for 3 crew members...</div>
         </div>
         <div class="flex-row" id="localSeatSwitcherLobby"></div>
@@ -544,24 +561,23 @@
         <div id="rosterList" class="grid-3"></div>
       </div>
 
-      <!-- Special Round & Stage Space Rulebook Toggles -->
       <div class="panel">
         <div class="space-between" style="margin-bottom:10px;">
-          <h2>⚙️ Round Setup & Official Special Round Rules</h2>
-          <span class="badge warn">Configure Before Dealing</span>
+          <h2>⚙️ Round & Special Stage Settings</h2>
+          <span class="badge amber">Rulebook Options</span>
         </div>
 
         <div class="grid-2" style="margin-bottom:12px;">
           <div>
-            <label for="taskNoteInput">Current Stage / Task Objective (Optional Note)</label>
-            <input type="text" id="taskNoteInput" placeholder="e.g., Win Pink 9 and Yellow 4, or Stage 5 Special" />
+            <label for="taskNoteInput">Stage / Task Note (Optional)</label>
+            <input type="text" id="taskNoteInput" placeholder="e.g., Win Pink 9 & Yellow 4, or Stage 5" />
           </div>
           <div>
-            <label for="roundModeSelect">Special Round / Stage Space Modifier</label>
+            <label for="roundModeSelect">Special Round / Stage Space Rule</label>
             <select id="roundModeSelect" onchange="onRoundModeChange()">
               <option value="standard">Standard Round (40 cards: 14 / 13 / 13 deal)</option>
-              <option value="special_33">Special Stage (Remove 7 random non-Helicopter-4 cards → 11 each)</option>
-              <option value="fog_draw">In the Fog (Deal X cards each + Guide gets +1; draw 1 after each trick)</option>
+              <option value="special_33">Special Stage (Remove 7 non-Heli-4 cards → 11 each)</option>
+              <option value="fog_draw">In the Fog (Deal X cards + Guide +1; draw 1 after each trick)</option>
               <option value="scooter_swap">Scooter Space (Blue 1 holder secretly swaps 1 card before Trick 1)</option>
               <option value="helicopter_pass">Helicopter Space (Whenever a Helicopter is played, pass 1 card left)</option>
               <option value="skis_pass">Skis Space (When Blue 7 is played, pass entire hand left)</option>
@@ -571,7 +587,7 @@
           </div>
         </div>
 
-        <div id="fogOptionsRow" class="hidden" style="margin-bottom:12px;max-width:320px;">
+        <div id="fogOptionsRow" class="hidden" style="margin-bottom:12px;max-width:300px;">
           <label for="fogHandSizeInput">Starting Hand Size X (In the Fog)</label>
           <input type="number" id="fogHandSizeInput" min="3" max="12" value="6" />
         </div>
@@ -580,22 +596,22 @@
           <label class="toggle-card">
             <input type="checkbox" id="chkAllowTransfers" checked />
             <div>
-              <div class="toggle-title">Enable Manual Card Transfers Between Players</div>
-              <div class="toggle-desc">Allows players to give or swap a card with another crewmate before any trick (for special task cards or house rules).</div>
+              <div class="toggle-title">Enable Card Transfers Between Players</div>
+              <div class="toggle-desc">Allows giving or swapping a card with another player before any trick.</div>
             </div>
           </label>
           <label class="toggle-card">
             <input type="checkbox" id="chkStrictComm" checked />
             <div>
-              <div class="toggle-title">Strict Rulebook Communication Enforcement</div>
-              <div class="toggle-desc">3 shared tokens per round; only before tricks (never during); Helicopters cannot be communicated; Top/Middle/Bottom locked.</div>
+              <div class="toggle-title">Strict Rulebook Communication</div>
+              <div class="toggle-desc">3 shared tokens; only before tricks (never during); no Helicopters; Top/Middle/Bottom locked.</div>
             </div>
           </label>
         </div>
 
         <div class="flex-row" style="margin-top:16px;">
           <button id="btnDealRound" class="btn-primary" onclick="dealNewRound()">🃏 Deal Cards & Start Round</button>
-          <button id="btnAddBot" class="btn-ghost btn-sm" onclick="addTestSeat()">+ Add Simulated Crewmate (for solo testing)</button>
+          <button id="btnAddBot" class="btn-ghost btn-sm" onclick="addTestSeat()">+ Add Simulated Crewmate</button>
         </div>
       </div>
     </div>
@@ -607,74 +623,73 @@
         <div>
           <div class="flex-row">
             <span class="badge" id="activeModeBadge">Standard Round</span>
-            <span class="badge warn" id="trickCounterBadge">Trick 1 / 13</span>
-            <span class="badge" id="drawPileBadge" class="hidden">Draw Pile: 0</span>
+            <span class="badge amber" id="trickCounterBadge">Trick 1 / 13</span>
+            <span class="badge hidden" id="drawPileBadge">Draw Pile: 0</span>
           </div>
-          <div id="activeTaskDisplay" style="margin-top:6px;font-weight:700;color:#fde68a;"></div>
+          <div id="activeTaskDisplay" style="margin-top:6px;font-weight:700;color:#fde68a;font-size:0.9rem;"></div>
         </div>
 
         <div class="flex-row">
           <div id="localSeatSwitcherGame" class="flex-row"></div>
           <button class="btn-ghost btn-sm" onclick="openLastTrickModal()">👁️ Last Trick</button>
-          <button id="btnTransferModal" class="btn-amber btn-sm" onclick="openTransferModal()">⇄ Transfer Card</button>
-          <button class="btn-ghost btn-sm" onclick="returnToSetup()">New / Re-Deal Round</button>
+          <button id="btnTransferModal" class="btn-amber btn-sm" onclick="openTransferModal()">⇄ Transfer</button>
+          <button class="btn-ghost btn-sm" onclick="returnToSetup()">New Round</button>
         </div>
       </div>
 
-      <!-- Removed Cards Banner (for Special Stage 33-card mode) -->
+      <!-- Removed Cards (Special Stage 33-card mode) -->
       <div id="removedCardsPanel" class="panel hidden">
-        <div class="space-between">
-          <h3>📦 7 Cards Returned to Box (Visible to All Crew)</h3>
-          <span class="subtitle">Helicopter 4 is never removed</span>
+        <div class="space-between" style="margin-bottom:8px;">
+          <h3>📦 7 Cards Returned to Box (Helicopter 4 Never Removed)</h3>
+          <span class="subtitle">Visible to all crew</span>
         </div>
-        <div id="removedCardsList" class="hand-row"></div>
+        <div id="removedCardsList" class="flex-row"></div>
       </div>
 
       <!-- Shared Communication Tokens & Public Communicated Cards -->
       <div class="panel">
         <div class="space-between">
           <div>
-            <h3>📡 Shared Communication Tokens & Communicated Cards</h3>
-            <div class="subtitle">Any crew member may use a green token <strong>before</strong> a trick starts (never during a trick, never on Helicopters).</div>
+            <h3>📡 Communication Tokens & Communicated Cards</h3>
+            <div class="subtitle">Use a green token <strong>before</strong> a trick starts (never during a trick, never on Helicopters).</div>
           </div>
           <div id="sharedTokensDisplay" class="flex-row"></div>
         </div>
         <div id="publicCommArea" class="grid-3" style="margin-top:10px;"></div>
       </div>
 
-      <!-- Special Action Prompt (Scooter Swap / Jeep Pool / Paragliding Reserve) -->
+      <!-- Special Stage Space Prompt -->
       <div id="specialActionPanel" class="panel hidden" style="border-color:#fbbf24;">
-        <h3 id="specialActionTitle" style="color:#fbbf24;">Special Stage Space Action</h3>
+        <h3 style="color:#fbbf24;">Special Stage Space Action</h3>
         <p id="specialActionDesc" class="subtitle" style="margin-bottom:10px;"></p>
         <div id="specialActionControls" class="flex-row"></div>
       </div>
 
-      <!-- Opponents Overview -->
-      <div id="opponentsArea" class="grid-2"></div>
+      <!-- Opponents Strip -->
+      <div id="opponentsArea" class="grid-2" style="margin-bottom:14px;"></div>
 
-      <!-- Center Trick Area -->
+      <!-- Center Trick Table -->
       <div class="panel">
         <div class="space-between">
           <h3 id="turnPromptTitle">Center Trick</h3>
-          <span id="leadSuitBadge" class="badge">Waiting for Lead</span>
+          <span id="leadSuitBadge" class="badge">Any Suit May Lead</span>
         </div>
-        <div id="trickTable" class="trick-table"></div>
+        <div id="trickTable" class="trick-arena"></div>
       </div>
 
-      <!-- Your Private Hand -->
+      <!-- Your Fanned Hand -->
       <div class="panel" id="myHandPanel">
         <div class="space-between">
           <div>
             <h3 id="mySeatHeader">Your Hand</h3>
-            <div class="subtitle" id="myHandHint">Click a highlighted card to play it, or use Communicate before a trick starts.</div>
+            <div class="subtitle">Click a highlighted card to play it, or communicate before a trick begins.</div>
           </div>
           <div class="flex-row">
-            <button id="btnOpenComm" class="btn-emerald btn-sm" onclick="openCommModal()">📡 Communicate a Card</button>
-            <button id="btnParaglideSwap" class="btn-ghost btn-sm hidden" onclick="openParaglideModal()">🪂 Swap Paragliding Reserve</button>
+            <button id="btnOpenComm" class="btn-emerald btn-sm" onclick="openCommModal()">📡 Communicate Card</button>
           </div>
         </div>
         <div id="myReserveArea" class="hidden" style="margin-top:10px;"></div>
-        <div id="myHandCards" class="hand-row" style="margin-top:12px;"></div>
+        <div id="myHandCards" class="hand-fan"></div>
       </div>
     </div>
   </div>
@@ -683,17 +698,15 @@
   <div id="commModal" class="modal-backdrop hidden">
     <div class="modal-card">
       <h2>📡 Communicate a Color Card</h2>
-      <p class="subtitle" style="margin-bottom:12px;">
-        Rulebook: Choose one color card (never a Helicopter). It must be your <strong>Highest</strong>, <strong>Lowest</strong>, or <strong>Only</strong> card of that suit. You will receive a Reminder Card in your hand until you play it.
+      <p class="subtitle">
+        Choose one color card (never a Helicopter). It must be your <strong>Highest</strong>, <strong>Lowest</strong>, or <strong>Only</strong> card of that suit. A Reminder tag stays on the card until played.
       </p>
-      <div id="commEligibleCards" class="hand-row" style="margin-bottom:14px;"></div>
+      <div id="commEligibleCards" class="modal-card-grid"></div>
       <div id="commPositionChoice" class="hidden" style="margin-bottom:14px;">
-        <label>Token Position on Card:</label>
+        <label>Token Position:</label>
         <div id="commPositionButtons" class="flex-row"></div>
       </div>
-      <div class="flex-row">
-        <button class="btn-ghost" onclick="closeModal('commModal')">Cancel</button>
-      </div>
+      <button class="btn-ghost" onclick="closeModal('commModal')">Cancel</button>
     </div>
   </div>
 
@@ -701,20 +714,20 @@
   <div id="transferModal" class="modal-backdrop hidden">
     <div class="modal-card">
       <h2>⇄ Transfer or Swap a Card</h2>
-      <p class="subtitle" style="margin-bottom:12px;">
-        Select a card from your hand and choose a crew member to give it to (or perform a 1-for-1 swap). Allowed only before a trick starts.
+      <p class="subtitle" style="margin-bottom:10px;">
+        Select a card from your hand and a crewmate to transfer it to (allowed before a trick starts).
       </p>
-      <label>1. Choose Recipient Crew Member</label>
-      <select id="transferTargetSelect" style="margin-bottom:12px;"></select>
+      <label>1. Recipient Crewmate</label>
+      <select id="transferTargetSelect" style="margin-bottom:10px;"></select>
 
-      <label>2. Transfer Mode</label>
-      <select id="transferModeSelect" style="margin-bottom:12px;">
+      <label>2. Transfer Type</label>
+      <select id="transferModeSelect" style="margin-bottom:10px;">
         <option value="give">Give 1 Card to Crewmate</option>
         <option value="swap_random">1-for-1 Swap (Exchange with 1 random card from their hand)</option>
       </select>
 
       <label>3. Select Card from Your Hand</label>
-      <div id="transferHandList" class="hand-row" style="margin-bottom:14px;"></div>
+      <div id="transferHandList" class="modal-card-grid"></div>
 
       <div class="flex-row">
         <button class="btn-primary" onclick="executeCardTransfer()">Confirm Transfer</button>
@@ -726,11 +739,9 @@
   <!-- LAST TRICK MODAL -->
   <div id="lastTrickModal" class="modal-backdrop hidden">
     <div class="modal-card">
-      <h2>👁️ Most Recently Won Trick</h2>
-      <p class="subtitle" style="margin-bottom:12px;">
-        Rulebook: Tricks won are placed face down; only the most recently completed trick may be inspected.
-      </p>
-      <div id="lastTrickCards" class="trick-table"></div>
+      <h2>👁️ Last Won Trick</h2>
+      <p class="subtitle">Only the most recently completed trick may be inspected.</p>
+      <div id="lastTrickCards" class="trick-arena"></div>
       <button class="btn-ghost" onclick="closeModal('lastTrickModal')">Close</button>
     </div>
   </div>
@@ -743,7 +754,7 @@
     const FIRESTORE_BASE_URL = `https://firestore.googleapis.com/v1/projects/${FIREBASE_PROJECT_ID}/databases/(default)/documents/crew_rooms`;
 
     // =========================================================================
-    // OFFICIAL DECK & SUIT METADATA (The Crew: Journey to the Ends of the Earth)
+    // OFFICIAL DECK & SUITS (The Crew: Journey to the Ends of the Earth)
     // =========================================================================
     const SUITS = {
       pink: { label: "Pink", symbol: "■", order: 1 },
@@ -758,7 +769,6 @@
       ["pink", "blue", "green", "yellow"].forEach(suit => {
         for (let val = 1; val <= 9; val++) {
           let icon = "";
-          // Official rulebook special card icons (6 bicycles, 7 machetes, skis = blue 7, scooter = blue 1)
           if (suit === "blue" && val === 1) icon = "🛴";
           else if (suit === "blue" && val === 7) icon = "🎿";
           else if (
@@ -810,11 +820,10 @@
 
     let roomState = null;
     let pollTimer = null;
-    let selectedCommCardId = null;
     let selectedTransferCardId = null;
 
     // =========================================================================
-    // FIRESTORE REST HELPERS (Zero external SDK dependencies)
+    // FIRESTORE REST SYNC
     // =========================================================================
     function toFirestoreValue(val) {
       if (val === null || val === undefined) return { nullValue: null };
@@ -871,7 +880,7 @@
         if (!res.ok) throw new Error(`HTTP ${res.status}`);
         clearError();
       } catch (err) {
-        showError("Sync warning: Could not reach Firestore. Make sure you are running this on your live GitHub Pages URL (not inside an offline preview sandbox) and Firestore Test Mode is active.");
+        showError("Sync warning: Could not reach Firestore. Open this on your live GitHub Pages URL and verify Firestore Test Mode is enabled.");
       }
     }
 
@@ -907,7 +916,7 @@
     // =========================================================================
     function getPlayerName() {
       const n = document.getElementById("playerNameInput").value.trim();
-      return n || "Diver " + Math.floor(10 + Math.random() * 89);
+      return n || "Crew " + Math.floor(10 + Math.random() * 89);
     }
 
     async function createOnlineRoom() {
@@ -920,7 +929,7 @@
       const initial = {
         code: roomCode,
         phase: "setup",
-        players: [{ id: myPlayerId, name, seat: 0, hand: [], tricksWon: 0, reserveCard: null, scooterDone: false, jeepSubmitted: [] }],
+        players: [{ id: myPlayerId, name, seat: 0, hand: [], tricksWon: 0, reserveCard: null, jeepSubmitted: [] }],
         settings: {
           mode: "standard",
           fogX: 6,
@@ -960,7 +969,6 @@
             hand: [],
             tricksWon: 0,
             reserveCard: null,
-            scooterDone: false,
             jeepSubmitted: []
           });
           await saveRoomState(existing);
@@ -985,9 +993,9 @@
         code: "LOCAL",
         phase: "setup",
         players: [
-          { id: "seat_0", name: p1Name, seat: 0, hand: [], tricksWon: 0, reserveCard: null, scooterDone: false, jeepSubmitted: [] },
-          { id: "seat_1", name: "Crewmate 2", seat: 1, hand: [], tricksWon: 0, reserveCard: null, scooterDone: false, jeepSubmitted: [] },
-          { id: "seat_2", name: "Crewmate 3", seat: 2, hand: [], tricksWon: 0, reserveCard: null, scooterDone: false, jeepSubmitted: [] }
+          { id: "seat_0", name: p1Name, seat: 0, hand: [], tricksWon: 0, reserveCard: null, jeepSubmitted: [] },
+          { id: "seat_1", name: "Crewmate 2", seat: 1, hand: [], tricksWon: 0, reserveCard: null, jeepSubmitted: [] },
+          { id: "seat_2", name: "Crewmate 3", seat: 2, hand: [], tricksWon: 0, reserveCard: null, jeepSubmitted: [] }
         ],
         settings: {
           mode: "standard",
@@ -1012,7 +1020,6 @@
         hand: [],
         tricksWon: 0,
         reserveCard: null,
-        scooterDone: false,
         jeepSubmitted: []
       });
       await saveRoomState(roomState);
@@ -1051,8 +1058,7 @@
       let removedCards = [];
       let drawPile = [];
 
-      // SPECIAL STAGE (3-player official rule, page 16):
-      // Remove 7 random cards (Helicopter 4 must NOT be removed). Deal 11 cards each.
+      // SPECIAL STAGE (3-player official rule: 7 random non-Heli-4 cards removed -> 11 each)
       if (mode === "special_33") {
         const nonHeli4 = deck.filter(c => c.id !== "helicopter-4");
         removedCards = nonHeli4.slice(0, 7);
@@ -1063,8 +1069,7 @@
       const hands = [[], [], []];
 
       if (mode === "fog_draw") {
-        // IN THE FOG (page 22):
-        // Deal X cards each (Helicopter 4 must be included), Guide begins with 1 extra card.
+        // IN THE FOG: Deal X cards each (Helicopter 4 must be included), Guide begins with +1 card
         const heli4Idx = deck.findIndex(c => c.id === "helicopter-4");
         const heli4 = deck.splice(heli4Idx, 1)[0];
         const guideSeat = Math.floor(Math.random() * 3);
@@ -1075,32 +1080,27 @@
             hands[s].push(deck.pop());
           }
         }
-        // Guide gets 1 extra card from remaining deck
         if (deck.length > 0) {
           hands[guideSeat].push(deck.pop());
         }
         drawPile = deck;
       } else {
-        // Standard 40-card deal (14, 13, 13) or Special Stage 33-card deal (11, 11, 11)
         const startSeat = Math.floor(Math.random() * 3);
         deck.forEach((card, i) => {
           hands[(startSeat + i) % 3].push(card);
         });
       }
 
-      // Identify Guide (holder of Helicopter 4)
       let guideSeat = 0;
       hands.forEach((h, idx) => {
         if (h.some(c => c.id === "helicopter-4")) guideSeat = idx;
       });
 
-      // Reset player hands and round statuses
       roomState.players.forEach((p, idx) => {
         p.seat = idx;
         p.hand = sortCards(hands[idx]);
         p.tricksWon = 0;
         p.reserveCard = null;
-        p.scooterDone = false;
         p.jeepSubmitted = [];
       });
 
@@ -1112,7 +1112,7 @@
         turnSeat: guideSeat,
         trickNumber: 1,
         totalTricks,
-        currentTrick: [], // [{ seat, playerId, playerName, card }]
+        currentTrick: [],
         lastTrick: [],
         removedCards: sortCards(removedCards),
         drawPile,
@@ -1121,25 +1121,24 @@
           { index: 1, used: false, bySeat: null },
           { index: 2, used: false, bySeat: null }
         ],
-        communicatedCards: [], // [{ seat, playerName, card, position: 'top'|'middle'|'bottom', played: false }]
+        communicatedCards: [],
         pendingSpecialAction: null,
         trickPause: false
       };
 
-      // Check Pre-Trick 1 Stage Space Setup (Scooter or Paragliding)
       if (mode === "scooter_swap") {
         const scooterHolder = roomState.players.find(p => p.hand.some(c => c.id === "blue-1"));
         if (scooterHolder) {
           roomState.game.pendingSpecialAction = {
             type: "scooter",
             actorSeat: scooterHolder.seat,
-            description: `${scooterHolder.name} holds the Scooter (Blue 1) and must secretly swap 1 card with a chosen crewmate before Trick 1 (Helicopter 4 cannot be exchanged).`
+            description: `${scooterHolder.name} holds the Scooter (Blue 1) and must secretly swap 1 card with a crewmate before Trick 1 (Helicopter 4 cannot be exchanged).`
           };
         }
       } else if (mode === "paragliding") {
         roomState.game.pendingSpecialAction = {
           type: "paragliding_init",
-          description: "Paragliding Space: Each crew member must place 1 card face down in front of them before Trick 1. It is played on the final trick."
+          description: "Paragliding Space: Each crew member must place 1 card face down in front of them before Trick 1 (played on the final trick)."
         };
       }
 
@@ -1154,7 +1153,7 @@
     }
 
     // =========================================================================
-    // TRICK-TAKING RULES & CARD PLAY VALIDATION
+    // TRICK-TAKING & CARD PLAY VALIDATION
     // =========================================================================
     function getMyPlayer() {
       if (!roomState) return null;
@@ -1163,30 +1162,22 @@
 
     function isCardLegalToPlay(player, card) {
       const g = roomState.game;
-      if (!g || g.trickPause) return false;
-      if (g.pendingSpecialAction) return false;
+      if (!g || g.trickPause || g.pendingSpecialAction) return false;
       if (g.turnSeat !== player.seat) return false;
 
-      // Paragliding final trick rule: last trick consists of face-down reserve cards
       if (roomState.settings.mode === "paragliding" && g.trickNumber === g.totalTricks) {
         return player.reserveCard && card.id === player.reserveCard.id;
       }
 
-      // Must follow lead suit if player holds any card of the lead suit
       if (g.currentTrick.length > 0) {
         const leadSuit = g.currentTrick[0].card.suit;
         const hasLeadSuit = player.hand.some(c => c.suit === leadSuit);
-        if (hasLeadSuit && card.suit !== leadSuit) {
-          return false;
-        }
+        if (hasLeadSuit && card.suit !== leadSuit) return false;
       }
       return true;
     }
 
     function determineTrickWinner(trick) {
-      // Rulebook p. 3-4:
-      // Helicopters are trumps; highest Helicopter wins if any played.
-      // Otherwise highest card matching the opening lead suit wins.
       const helis = trick.filter(t => t.card.suit === "helicopter");
       if (helis.length > 0) {
         return helis.reduce((best, cur) => (cur.card.value > best.card.value ? cur : best));
@@ -1214,18 +1205,14 @@
       }
       clearError();
 
-      // Remove card from hand or reserve
       if (fromReserve) {
         me.reserveCard = null;
       } else {
         me.hand = me.hand.filter(c => c.id !== cardId);
       }
 
-      // If this card was communicated, mark reminder card discarded
       const commEntry = g.communicatedCards.find(c => c.seat === me.seat && c.card.id === cardId && !c.played);
-      if (commEntry) {
-        commEntry.played = true;
-      }
+      if (commEntry) commEntry.played = true;
 
       g.currentTrick.push({
         seat: me.seat,
@@ -1240,7 +1227,6 @@
         return;
       }
 
-      // All 3 cards played -> resolve trick after brief visual pause
       g.trickPause = true;
       await saveRoomState(roomState);
 
@@ -1259,7 +1245,7 @@
 
         const mode = roomState.settings.mode;
 
-        // 1. IN THE FOG: Each player draws 1 card from remaining drawPile after every trick
+        // In the Fog: each player draws 1 card after every trick
         if (mode === "fog_draw" && game.drawPile.length > 0) {
           for (let offset = 0; offset < 3; offset++) {
             const s = (winnerPlay.seat + offset) % 3;
@@ -1270,21 +1256,20 @@
           }
         }
 
-        // 2. SKIS SPACE (Blue 7 played in trick): Pass entire hand left
+        // Skis Space: pass entire hand left when Blue 7 is played
         if (mode === "skis_pass" && completedTrick.some(t => t.card.id === "blue-7")) {
           const oldHands = roomState.players.map(p => [...p.hand]);
           roomState.players.forEach((p, idx) => {
-            const fromSeat = (idx + 2) % 3; // pass to left (+1), so receive from +2
+            const fromSeat = (idx + 2) % 3;
             p.hand = sortCards(oldHands[fromSeat]);
           });
-          // Update communicated card owners to match passed hands
           game.communicatedCards.forEach(cc => {
             if (!cc.played) cc.seat = (cc.seat + 1) % 3;
           });
           showAlert("🎿 Skis (Blue 7) played! All crew members passed their entire hands to the left.");
         }
 
-        // 3. HELICOPTER SPACE: If any Helicopter was in the trick, pass 1 card left
+        // Helicopter Space: pass 1 card left whenever a Helicopter is played
         if (mode === "helicopter_pass" && completedTrick.some(t => t.card.suit === "helicopter") && roomState.players[0].hand.length > 0) {
           const chosenToPass = roomState.players.map(p => {
             const commIds = new Set(game.communicatedCards.filter(c => c.seat === p.seat && !c.played).map(c => c.card.id));
@@ -1293,8 +1278,7 @@
             return pool[Math.floor(Math.random() * pool.length)];
           });
           roomState.players.forEach((p, idx) => {
-            const giveCard = chosenToPass[idx];
-            p.hand = p.hand.filter(c => c.id !== giveCard.id);
+            p.hand = p.hand.filter(c => c.id !== chosenToPass[idx].id);
           });
           roomState.players.forEach((p, idx) => {
             const receiveFrom = (idx + 2) % 3;
@@ -1303,35 +1287,34 @@
           showAlert("🚁 Helicopter played! Each crew member passed 1 card to the left.");
         }
 
-        // 4. JEEP SPACE: After Trick 3, put 2 cards in middle, shuffle, draw 2 back
+        // Jeep Space: after Trick 3, put 2 cards in middle, shuffle & draw 2
         if (mode === "jeep_shuffle" && game.trickNumber === 3) {
           game.pendingSpecialAction = {
             type: "jeep",
-            description: "🚙 Jeep Space (After Trick 3): Each crew member must contribute 2 non-communicated cards to the center pool to be shuffled and dealt back."
+            description: "🚙 Jeep Space (After Trick 3): Each crew member must submit 2 non-communicated cards to be shuffled and dealt back."
           };
         }
 
-        // Advance trick counter or finish round
         if (game.trickNumber < game.totalTricks) {
           game.trickNumber += 1;
         } else {
-          showAlert(`🏁 Round Complete! All ${game.totalTricks} tricks played. Check your task objective and click "New / Re-Deal Round" for the next round.`);
+          showAlert(`🏁 Round Complete! All ${game.totalTricks} tricks played. Click "New Round" to start the next round.`);
         }
 
         await saveRoomState(roomState);
-      }, 1650);
+      }, 1600);
     }
 
     // =========================================================================
-    // OFFICIAL COMMUNICATION RULES (Page 5-6)
+    // COMMUNICATION RULES
     // =========================================================================
     function getValidCommPositions(hand, card) {
       if (card.suit === "helicopter") return [];
       const sameSuit = hand.filter(c => c.suit === card.suit).sort((a, b) => a.value - b.value);
-      if (sameSuit.length === 1) return ["middle"]; // Only card of this color
+      if (sameSuit.length === 1) return ["middle"];
       const positions = [];
-      if (sameSuit[sameSuit.length - 1].id === card.id) positions.push("top"); // Highest
-      if (sameSuit[0].id === card.id) positions.push("bottom"); // Lowest
+      if (sameSuit[sameSuit.length - 1].id === card.id) positions.push("top");
+      if (sameSuit[0].id === card.id) positions.push("bottom");
       return positions;
     }
 
@@ -1342,17 +1325,14 @@
 
       if (roomState.settings.strictComm) {
         if (g.currentTrick.length > 0) {
-          return showError("Rulebook: Communication is only allowed BEFORE a trick begins, never during a trick!");
+          return showError("Rulebook: Communication is only allowed BEFORE a trick begins, never during a trick.");
         }
-        const availToken = g.commTokens.find(t => !t.used);
-        if (!availToken) {
+        if (!g.commTokens.find(t => !t.used)) {
           return showError("All 3 shared communication tokens have already been used this round.");
         }
       }
 
-      selectedCommCardId = null;
       document.getElementById("commPositionChoice").classList.add("hidden");
-
       const container = document.getElementById("commEligibleCards");
       container.innerHTML = "";
 
@@ -1362,6 +1342,7 @@
         const canComm = validPos.length > 0 && !alreadyComm;
 
         const el = createCardElement(card, canComm);
+        if (!canComm) el.classList.add("unplayable");
         if (canComm) {
           el.onclick = () => selectCardForComm(card, validPos);
         }
@@ -1372,16 +1353,15 @@
     }
 
     function selectCardForComm(card, validPos) {
-      selectedCommCardId = card.id;
       const posBox = document.getElementById("commPositionChoice");
       const btnBox = document.getElementById("commPositionButtons");
       posBox.classList.remove("hidden");
       btnBox.innerHTML = "";
 
       const labels = {
-        top: "▲ Top (Highest of this color)",
-        middle: "◆ Middle (Only card of this color)",
-        bottom: "▼ Bottom (Lowest of this color)"
+        top: "▲ Top (Highest)",
+        middle: "◆ Middle (Only)",
+        bottom: "▼ Bottom (Lowest)"
       };
 
       validPos.forEach(pos => {
@@ -1415,18 +1395,14 @@
     }
 
     // =========================================================================
-    // MANUAL CARD TRANSFER & SPECIAL SPACE ACTIONS
+    // CARD TRANSFERS & SPECIAL SPACE ACTIONS
     // =========================================================================
     function openTransferModal() {
       const me = getMyPlayer();
       const g = roomState.game;
       if (!me || !g) return;
-      if (!roomState.settings.allowTransfers) {
-        return showError("Card transfers are disabled for this round.");
-      }
-      if (g.currentTrick.length > 0) {
-        return showError("Card transfers can only be performed before a trick begins.");
-      }
+      if (!roomState.settings.allowTransfers) return showError("Card transfers are disabled for this round.");
+      if (g.currentTrick.length > 0) return showError("Card transfers can only be performed before a trick begins.");
 
       selectedTransferCardId = null;
       const targetSel = document.getElementById("transferTargetSelect");
@@ -1435,7 +1411,7 @@
         if (p.seat !== me.seat) {
           const opt = document.createElement("option");
           opt.value = p.seat;
-          opt.textContent = `${p.name} (Seat ${p.seat + 1} • ${p.hand.length} cards)`;
+          opt.textContent = `${p.name} (${p.hand.length} cards)`;
           targetSel.appendChild(opt);
         }
       });
@@ -1482,12 +1458,10 @@
       await saveRoomState(roomState);
     }
 
-    // Scooter Swap (Blue 1 holder swaps 1 card with chosen teammate; Helicopter 4 forbidden)
     async function executeScooterSwap(targetSeat, cardId) {
       const me = getMyPlayer();
       const target = roomState.players.find(p => p.seat === targetSeat);
-      if (!me || !target) return;
-      if (cardId === "helicopter-4") return showError("Helicopter 4 cannot be exchanged!");
+      if (!me || !target || cardId === "helicopter-4") return;
 
       const myIdx = me.hand.findIndex(c => c.id === cardId);
       const validTargetCards = target.hand.filter(c => c.id !== "helicopter-4");
@@ -1505,7 +1479,6 @@
       await saveRoomState(roomState);
     }
 
-    // Jeep Pool (Each player submits 2 non-communicated cards after Trick 3)
     async function submitJeepCards(playerSeat) {
       const p = roomState.players[playerSeat];
       const g = roomState.game;
@@ -1517,7 +1490,6 @@
       p.jeepSubmitted = picked;
       p.hand = p.hand.filter(c => !picked.some(x => x.id === c.id));
 
-      // Once all 3 players have submitted 2 cards, shuffle pool of 6 and deal 2 back
       if (roomState.players.every(pl => pl.jeepSubmitted.length === 2)) {
         const pool = shuffle(roomState.players.flatMap(pl => pl.jeepSubmitted));
         roomState.players.forEach((pl, idx) => {
@@ -1530,15 +1502,12 @@
       await saveRoomState(roomState);
     }
 
-    // Paragliding Reserve Card Setup & Swap
     async function setParaglidingReserve(playerSeat, cardId) {
       const p = roomState.players[playerSeat];
       const idx = p.hand.findIndex(c => c.id === cardId);
       if (idx === -1) return;
       const chosen = p.hand.splice(idx, 1)[0];
-      if (p.reserveCard) {
-        p.hand = sortCards([...p.hand, p.reserveCard]);
-      }
+      if (p.reserveCard) p.hand = sortCards([...p.hand, p.reserveCard]);
       p.reserveCard = chosen;
 
       if (roomState.players.every(pl => pl.reserveCard !== null)) {
@@ -1559,7 +1528,7 @@
           slot.className = "trick-slot";
           slot.appendChild(createCardElement(play.card, false));
           const lbl = document.createElement("div");
-          lbl.className = "trick-slot-label";
+          lbl.className = "trick-slot-name";
           lbl.textContent = play.playerName;
           slot.appendChild(lbl);
           box.appendChild(slot);
@@ -1577,30 +1546,30 @@
     // =========================================================================
     function createCardElement(card, playable = false, extraTag = null, commPos = null) {
       const div = document.createElement("div");
-      div.className = `card ${card.suit} ${playable ? "playable" : ""}`;
+      div.className = `playing-card ${card.suit} ${playable ? "playable" : ""}`;
 
       if (extraTag) {
         const tag = document.createElement("span");
-        tag.className = "card-tag";
+        tag.className = "card-reminder-pill";
         tag.textContent = extraTag;
         div.appendChild(tag);
       }
 
       if (commPos) {
         const badge = document.createElement("span");
-        badge.className = `comm-badge ${commPos}`;
+        badge.className = `sonar-marker ${commPos}`;
         badge.textContent = commPos === "top" ? "▲ HIGH" : commPos === "bottom" ? "▼ LOW" : "◆ ONLY";
         div.appendChild(badge);
       }
 
       const suitInfo = SUITS[card.suit];
       div.innerHTML += `
-        <div class="card-top">
+        <div class="card-corner-top">
           <span>${card.value}</span>
           <span>${suitInfo.symbol}</span>
         </div>
-        <div class="card-center">${card.icon || suitInfo.symbol}</div>
-        <div class="card-bottom">
+        <div class="card-watermark">${card.icon || suitInfo.symbol}</div>
+        <div class="card-corner-bottom">
           <span>${suitInfo.label}</span>
           <span>${card.value}</span>
         </div>
@@ -1628,7 +1597,6 @@
       const box = document.getElementById(containerId);
       box.innerHTML = "";
       if (!roomState || (!localMode && roomState.players.length < 2)) return;
-      // Show seat switcher in Local Pass & Play mode (or when testing with simulated seats)
       const hasSim = roomState.players.some(p => p.id.startsWith("sim_"));
       if (!localMode && !hasSim) return;
 
@@ -1682,7 +1650,7 @@
       for (let i = 0; i < 3; i++) {
         const p = roomState.players[i];
         const card = document.createElement("div");
-        card.className = "seat-box";
+        card.className = "seat-card";
         if (p) {
           card.innerHTML = `
             <div style="font-weight:800;color:#fff;">Seat ${i + 1}: ${p.name} ${p.id === myPlayerId ? "(You)" : ""}</div>
@@ -1706,7 +1674,6 @@
       const me = getMyPlayer();
       renderSeatSwitcher("localSeatSwitcherGame");
 
-      // Badges
       const modeNames = {
         standard: "Standard Round (40 Cards)",
         special_33: "Special Stage (33 Cards • 7 Removed)",
@@ -1732,7 +1699,7 @@
         ? `🎯 Objective: ${roomState.settings.taskNote}`
         : `🧭 Guide: ${roomState.players[g.guideSeat].name} (Holds Helicopter 4)`;
 
-      // Removed cards (Special Stage 33-card mode)
+      // Removed cards
       const remPanel = document.getElementById("removedCardsPanel");
       if (g.removedCards && g.removedCards.length > 0) {
         remPanel.classList.remove("hidden");
@@ -1743,12 +1710,12 @@
         remPanel.classList.add("hidden");
       }
 
-      // Shared Communication Tokens
+      // Communication Tokens
       const tokenBox = document.getElementById("sharedTokensDisplay");
       tokenBox.innerHTML = "";
       g.commTokens.forEach((t, idx) => {
         const pill = document.createElement("span");
-        pill.className = `token-pill ${t.used ? "token-red" : "token-green"}`;
+        pill.className = `token-dot ${t.used ? "red" : "green"}`;
         pill.textContent = t.used ? `Token ${idx + 1}: Used` : `Token ${idx + 1}: Green`;
         tokenBox.appendChild(pill);
       });
@@ -1761,10 +1728,10 @@
       } else {
         g.communicatedCards.forEach(cc => {
           const box = document.createElement("div");
-          box.className = "seat-box flex-row";
+          box.className = "seat-card flex-row";
           const ownerName = roomState.players[cc.seat]?.name || cc.playerName;
           if (cc.played) {
-            box.innerHTML = `<div><strong>${ownerName}</strong>: ${SUITS[cc.card.suit].label} ${cc.card.value} <em>(Played • Reminder Discarded)</em></div>`;
+            box.innerHTML = `<div><strong>${ownerName}</strong>: ${SUITS[cc.card.suit].label} ${cc.card.value} <em>(Played)</em></div>`;
           } else {
             box.appendChild(createCardElement(cc.card, false, "REMINDER", cc.position));
             const info = document.createElement("div");
@@ -1776,7 +1743,7 @@
         });
       }
 
-      // Special Space Action Prompt
+      // Special Space Prompt
       const spPanel = document.getElementById("specialActionPanel");
       const spControls = document.getElementById("specialActionControls");
       spControls.innerHTML = "";
@@ -1821,12 +1788,12 @@
         if (p.seat === me.seat) return;
         const isTurn = g.turnSeat === p.seat && !g.trickPause;
         const box = document.createElement("div");
-        box.className = `seat-box ${isTurn ? "active-turn" : ""}`;
+        box.className = `seat-card ${isTurn ? "active-turn" : ""}`;
         box.innerHTML = `
           <div class="space-between">
             <div>
               <strong>${p.name}</strong> ${p.seat === g.guideSeat ? "🧭 (Guide)" : ""}
-              ${isTurn ? `<span class="badge warn" style="margin-left:6px;">Turn to Play</span>` : ""}
+              ${isTurn ? `<span class="badge amber" style="margin-left:6px;">Turn</span>` : ""}
             </div>
             <div class="subtitle">Cards: <strong>${p.hand.length}</strong> • Tricks Won: <strong>${p.tricksWon}</strong></div>
           </div>
@@ -1834,7 +1801,7 @@
         oppArea.appendChild(box);
       });
 
-      // Center Trick Table
+      // Center Trick Arena
       const turnPlayer = roomState.players[g.turnSeat];
       document.getElementById("turnPromptTitle").textContent = g.trickPause
         ? "Resolving Trick..."
@@ -1858,23 +1825,22 @@
           slot.className = "trick-slot";
           slot.appendChild(createCardElement(play.card, false));
           const lbl = document.createElement("div");
-          lbl.className = "trick-slot-label";
+          lbl.className = "trick-slot-name";
           lbl.textContent = play.playerName;
           slot.appendChild(lbl);
           table.appendChild(slot);
         });
       }
 
-      // Your Hand
+      // Your Fanned Hand
       const myTurn = g.turnSeat === me.seat && !g.trickPause;
       document.getElementById("myHandPanel").classList.toggle("active-turn", myTurn);
       document.getElementById("mySeatHeader").textContent = `${me.name}'s Hand ${me.seat === g.guideSeat ? "🧭 (Guide)" : ""} • Tricks Won: ${me.tricksWon}`;
 
-      // Paragliding Reserve Display
       const resArea = document.getElementById("myReserveArea");
       if (roomState.settings.mode === "paragliding" && me.reserveCard) {
         resArea.classList.remove("hidden");
-        resArea.innerHTML = `<div class="subtitle" style="margin-bottom:4px;">🪂 Paragliding Face-Down Reserve (Played on Final Trick):</div>`;
+        resArea.innerHTML = `<div class="subtitle" style="margin-bottom:6px;">🪂 Paragliding Reserve (Played on Final Trick):</div>`;
         const isLastTrick = g.trickNumber === g.totalTricks;
         const rCard = createCardElement(me.reserveCard, isLastTrick && myTurn, "RESERVE");
         if (isLastTrick && myTurn) {
@@ -1906,7 +1872,6 @@
       });
     }
 
-    // Boot
     render();
   </script>
 </body>

@@ -458,6 +458,33 @@ button:disabled {
   margin-bottom: 12px;
 }
 
+/* Secret Number Tiles */
+.number-tile {
+  display: inline-flex;
+  align-items: center;
+  gap: 10px;
+  background: linear-gradient(135deg, #581c87, #3b0764);
+  border: 2px solid #c084fc;
+  color: #f3e8ff;
+  border-radius: 12px;
+  padding: 8px 14px;
+  font-weight: 800;
+  box-shadow: 0 6px 16px rgba(0, 0, 0, 0.45);
+}
+
+.number-tile-val {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  width: 34px;
+  height: 34px;
+  border-radius: 8px;
+  background: #f3e8ff;
+  color: #3b0764;
+  font-size: 1.2rem;
+  font-weight: 900;
+}
+
 /* Modals */
 .modal-backdrop {
   position: fixed;

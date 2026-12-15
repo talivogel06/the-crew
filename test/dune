@@ -1,0 +1,4 @@
+(tests
+ (names test_rules test_app)
+ (modules :standard)
+ (libraries rules sync app vdom.base alcotest str yojson))

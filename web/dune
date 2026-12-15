@@ -1,0 +1,18 @@
+; The whole website ends up in _build/default/web: index.html, styles.css,
+; app.css and main.bc.js.
+
+(executable
+ (name main)
+ (modes js)
+ (libraries app sync vdom))
+
+(copy_files static/*)
+
+(copy_files ../styles.css)
+
+; Build the script on a plain "dune build".
+(rule
+ (alias all)
+ (deps main.bc.js)
+ (action
+  (progn)))

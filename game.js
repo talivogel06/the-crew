@@ -375,6 +375,7 @@ async function dealNewRound() {
       { index: 2, used: false, bySeat: null }
     ],
     communicatedCards: [],
+    secretTileDraw: null,
     pendingSpecialAction: null,
     trickPause: false
   };
@@ -402,6 +403,75 @@ async function returnToSetup() {
   if (!roomState) return;
   roomState.phase = "setup";
   roomState.game = null;
+  await saveRoomState(roomState);
+}
+
+// =========================================================================
+// SECRET 2-PLAYER TILE DRAW (Custom Range, Private to Those 2 Players)
+// =========================================================================
+function openTileDrawModal() {
+  if (!roomState || !roomState.game) return;
+  const me = getMyPlayer();
+  const selA = document.getElementById("tilePlayerASelect");
+  const selB = document.getElementById("tilePlayerBSelect");
+  selA.innerHTML = "";
+  selB.innerHTML = "";
+
+  roomState.players.forEach(p => {
+    const optA = document.createElement("option");
+    optA.value = p.seat;
+    optA.textContent = p.name;
+    selA.appendChild(optA);
+
+    const optB = document.createElement("option");
+    optB.value = p.seat;
+    optB.textContent = p.name;
+    selB.appendChild(optB);
+  });
+
+  // Default Player 1 to current viewer, Player 2 to next player
+  selA.value = me ? me.seat : 0;
+  selB.value = ((me ? me.seat : 0) + 1) % roomState.players.length;
+
+  document.getElementById("tileDrawModal").classList.remove("hidden");
+}
+
+async function executeSecretTileDraw() {
+  const seatA = parseInt(document.getElementById("tilePlayerASelect").value, 10);
+  const seatB = parseInt(document.getElementById("tilePlayerBSelect").value, 10);
+  const minVal = parseInt(document.getElementById("tileMinInput").value, 10);
+  const maxVal = parseInt(document.getElementById("tileMaxInput").value, 10);
+
+  if (seatA === seatB) {
+    return showError("Please choose two different crew members to draw tiles.");
+  }
+  if (isNaN(minVal) || isNaN(maxVal) || maxVal - minVal < 1) {
+    return showError("Tile range must include at least 2 numbers (e.g., 1 to 5, or 2 to 4).");
+  }
+  clearError();
+
+  const pool = [];
+  for (let n = minVal; n <= maxVal; n++) {
+    pool.push(n);
+  }
+  const shuffledPool = shuffle(pool);
+
+  roomState.game.secretTileDraw = {
+    min: minVal,
+    max: maxVal,
+    assignments: [
+      { seat: seatA, name: roomState.players[seatA].name, tile: shuffledPool[0] },
+      { seat: seatB, name: roomState.players[seatB].name, tile: shuffledPool[1] }
+    ]
+  };
+
+  closeModal("tileDrawModal");
+  await saveRoomState(roomState);
+}
+
+async function clearTileDraw() {
+  if (!roomState || !roomState.game) return;
+  roomState.game.secretTileDraw = null;
   await saveRoomState(roomState);
 }
 
@@ -947,6 +1017,35 @@ function renderGameView() {
   document.getElementById("activeTaskDisplay").textContent = roomState.settings.taskNote
     ? `🎯 Objective: ${roomState.settings.taskNote}`
     : `🧭 Guide: ${roomState.players[g.guideSeat].name} (Holds Helicopter 4)`;
+
+  // Secret 2-Player Tile Draw Panel (strictly visible only to the 2 selected players)
+  const tilePanel = document.getElementById("secretTilePanel");
+  const tileContent = document.getElementById("secretTileContent");
+  tileContent.innerHTML = "";
+  if (g.secretTileDraw) {
+    tilePanel.classList.remove("hidden");
+    const { min, max, assignments } = g.secretTileDraw;
+    const isParticipant = assignments.some(a => a.seat === me.seat);
+
+    if (isParticipant) {
+      document.getElementById("secretTileTitle").textContent = `🎲 Secret Tiles Drawn (Range ${min}–${max}) • Private to You Two`;
+      document.getElementById("secretTileSubtitle").textContent = "Only the two selected crewmates can see these numbers:";
+      assignments.forEach(a => {
+        const badge = document.createElement("div");
+        badge.className = "number-tile";
+        badge.innerHTML = `
+          <span>${a.name}${a.seat === me.seat ? " (You)" : ""}</span>
+          <span class="number-tile-val">${a.tile}</span>
+        `;
+        tileContent.appendChild(badge);
+      });
+    } else {
+      document.getElementById("secretTileTitle").textContent = `🎲 Secret Tile Draw Active (Range ${min}–${max})`;
+      document.getElementById("secretTileSubtitle").textContent = `${assignments[0].name} and ${assignments[1].name} each drew a secret tile (hidden from you).`;
+    }
+  } else {
+    tilePanel.classList.add("hidden");
+  }
 
   const remPanel = document.getElementById("removedCardsPanel");
   if (g.removedCards && g.removedCards.length > 0) {

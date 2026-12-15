@@ -516,3 +516,84 @@ button:disabled {
   gap: 10px;
   margin: 12px 0;
 }
+
+/* Additions for the OCaml version */
+.banner-alert,
+.modal-card .banner-error {
+  margin-bottom: 12px;
+}
+
+/* Keep problems in sight when scrolled down to your hand. */
+.banner-error {
+  position: sticky;
+  top: 8px;
+  z-index: 30;
+  background: #4c1226;
+}
+
+label > input,
+label > select {
+  margin-top: 5px;
+}
+
+.panel .grid-2 {
+  margin: 10px 0;
+}
+
+.panel > .grid-2 + .flex-row {
+  margin-top: 14px;
+}
+
+.grid-2.opponents {
+  margin-bottom: 14px;
+}
+
+.room-code {
+  color: var(--accent-amber);
+  letter-spacing: 0.12em;
+}
+
+.objective {
+  margin-top: 6px;
+  font-weight: 700;
+  color: #fde68a;
+  font-size: 0.9rem;
+}
+
+.special-action {
+  border-color: var(--accent-amber);
+}
+
+.special-action h3 {
+  color: var(--accent-amber);
+}
+
+.my-turn {
+  border-color: var(--accent-amber);
+  box-shadow: 0 0 20px rgba(251, 191, 36, 0.2);
+}
+
+.reserve {
+  margin-top: 10px;
+}
+
+.reserve .flex-row {
+  margin-top: 10px;
+}
+
+.secret-tiles {
+  border-color: rgba(168, 85, 247, 0.55);
+  background: rgba(24, 15, 48, 0.94);
+}
+
+.secret-tiles .number-tile {
+  margin-top: 10px;
+}
+
+.secret-tiles h3 {
+  color: #d8b4fe;
+}
+
+.modal-card > .flex-row {
+  margin: 12px 0;
+}

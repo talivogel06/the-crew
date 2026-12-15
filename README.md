@@ -3,9 +3,6 @@
 A three-player web version of The Crew, written in OCaml. It runs entirely in
 the browser and shares rooms through Firestore.
 
-The original JavaScript version is still here: `index.html`, `game.js` and
-`styles.css` in the top folder. The OCaml version also uses that `styles.css`.
-
 ## Set up (once)
 
 ```sh
@@ -51,5 +48,5 @@ simulated crewmates, or use Local Pass & Play.
 dune build --profile release
 ```
 
-The website is these four files in `_build/default/web`: `index.html`,
-`styles.css`, `app.css` and `main.bc.js`.
+The website is these three files in `_build/default/web`: `index.html`,
+`styles.css` and `main.bc.js`.

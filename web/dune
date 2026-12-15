@@ -1,5 +1,5 @@
-; The whole website ends up in _build/default/web: index.html, styles.css,
-; app.css and main.bc.js.
+; The whole website ends up in _build/default/web: index.html, styles.css
+; and main.bc.js.
 
 (executable
  (name main)
@@ -7,8 +7,6 @@
  (libraries app sync vdom))
 
 (copy_files static/*)
-
-(copy_files ../styles.css)
 
 ; Build the script on a plain "dune build".
 (rule

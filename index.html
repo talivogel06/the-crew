@@ -4,15 +4,15 @@
   <meta charset="UTF-8" />
   <meta name="viewport" content="width=device-width, initial-scale=1.0" />
   <title>The Crew: Journey to the Ends of the Earth</title>
-  <link rel="stylesheet" href="styles.css" />
+  <link rel="stylesheet" href="styles.css?v=3" />
 </head>
 <body>
   <div class="container">
     <!-- Top Header -->
-    <div class="panel space-between">
-      <div>
-        <h1>🧭 The Crew: Journey to the Ends of the Earth</h1>
-        <div class="subtitle">3-Player Cooperative Trick-Taking • Official Rulebook Edition</div>
+    <div class="panel space-between compact-header">
+      <div class="flex-row">
+        <h1>🧭 The Crew</h1>
+        <span class="subtitle">Journey to the Ends of the Earth • 3-Player</span>
       </div>
       <div class="flex-row">
         <span id="connStatus" class="badge">● Online Sync Ready</span>
@@ -120,51 +120,54 @@
       </div>
     </div>
 
-    <!-- ACTIVE GAME VIEW (TALMUD-STYLE WRAPPING TABLE LAYOUT) -->
+    <!-- ACTIVE GAME VIEW (TALMUD-STYLE SIDE-BY-SIDE WRAPPING TABLE) -->
     <div id="gameView" class="hidden">
-      <!-- Top Margin Bar: Round Info, Tokens & Actions -->
-      <div class="panel space-between top-margin-bar">
-        <div>
+      <!-- Top Bar: Left = Round & Objective | Right = Tokens & Actions -->
+      <div class="panel top-bar-split">
+        <div class="top-bar-left">
           <div class="flex-row">
             <span class="badge" id="activeModeBadge">Standard Round</span>
             <span class="badge amber" id="trickCounterBadge">Trick 1 / 13</span>
             <span class="badge hidden" id="drawPileBadge">Draw Pile: 0</span>
           </div>
-          <div id="activeTaskDisplay" style="margin-top:6px;font-weight:700;color:#fde68a;font-size:0.9rem;"></div>
+          <div id="activeTaskDisplay" style="margin-top:5px;font-weight:700;color:#fde68a;font-size:0.88rem;"></div>
         </div>
 
-        <div class="flex-row">
+        <div class="top-bar-right">
           <div id="sharedTokensDisplay" class="flex-row"></div>
-          <div id="localSeatSwitcherGame" class="flex-row"></div>
-          <button class="btn-ghost btn-sm" onclick="openLastTrickModal()">👁️ Last Trick</button>
-          <button class="btn-ghost btn-sm" onclick="openTileDrawModal()">🎲 Tiles</button>
-          <button id="btnTransferModal" class="btn-amber btn-sm" onclick="openTransferModal()">⇄ Transfer</button>
-          <button class="btn-ghost btn-sm" onclick="returnToSetup()">New Round</button>
-        </div>
-      </div>
-
-      <!-- Secret 2-Player Tile Draw Banner -->
-      <div id="secretTilePanel" class="panel hidden" style="border-color: rgba(168, 85, 247, 0.55); background: rgba(24, 15, 48, 0.94);">
-        <div class="space-between">
-          <div>
-            <h3 id="secretTileTitle" style="color: #d8b4fe;">🎲 Secret Task Tiles Drawn</h3>
-            <div id="secretTileSubtitle" class="subtitle"></div>
+          <div class="flex-row">
+            <div id="localSeatSwitcherGame" class="flex-row"></div>
+            <button class="btn-ghost btn-sm" onclick="openLastTrickModal()">👁️ Last Trick</button>
+            <button class="btn-ghost btn-sm" onclick="openTileDrawModal()">🎲 Tiles</button>
+            <button id="btnTransferModal" class="btn-amber btn-sm" onclick="openTransferModal()">⇄ Transfer</button>
+            <button class="btn-ghost btn-sm" onclick="returnToSetup()">New Round</button>
           </div>
-          <button class="btn-ghost btn-sm" onclick="clearTileDraw()">Clear Tiles</button>
         </div>
-        <div id="secretTileContent" class="flex-row" style="margin-top: 10px;"></div>
       </div>
 
-      <!-- Removed Cards (Special Stage 33-card mode) -->
-      <div id="removedCardsPanel" class="panel hidden">
-        <div class="space-between" style="margin-bottom:8px;">
-          <h3>📦 7 Cards Returned to Box (Helicopter 4 Never Removed)</h3>
-          <span class="subtitle">Visible to all crew</span>
+      <!-- Optional Banners Side-by-Side Row (Secret Tiles & Removed Cards) -->
+      <div id="extraInfoRow" class="extra-info-grid hidden">
+        <div id="secretTilePanel" class="panel hidden" style="border-color: rgba(168, 85, 247, 0.55); background: rgba(24, 15, 48, 0.94); margin-bottom:0;">
+          <div class="space-between">
+            <div>
+              <h3 id="secretTileTitle" style="color: #d8b4fe;">🎲 Secret Task Tiles</h3>
+              <div id="secretTileSubtitle" class="subtitle"></div>
+            </div>
+            <button class="btn-ghost btn-sm" onclick="clearTileDraw()">Clear</button>
+          </div>
+          <div id="secretTileContent" class="flex-row" style="margin-top: 8px;"></div>
         </div>
-        <div id="removedCardsList" class="flex-row"></div>
+
+        <div id="removedCardsPanel" class="panel hidden" style="margin-bottom:0;">
+          <div class="space-between" style="margin-bottom:6px;">
+            <h3>📦 7 Removed Cards (Box)</h3>
+            <span class="subtitle">Heli 4 never removed</span>
+          </div>
+          <div id="removedCardsList" class="flex-row"></div>
+        </div>
       </div>
 
-      <!-- Interactive Stage-Space / Pending Card Selection Prompt (Jeep / Scooter / Paragliding / Incoming Swap) -->
+      <!-- Interactive Stage-Space / Pending Card Selection Prompt -->
       <div id="specialActionPanel" class="panel hidden" style="border-color:#fbbf24;">
         <h3 id="specialActionTitle" style="color:#fbbf24;">Special Action Required</h3>
         <p id="specialActionDesc" class="subtitle" style="margin-bottom:10px;"></p>
@@ -172,43 +175,36 @@
         <div id="specialActionControls" class="flex-row" style="margin-top:8px;"></div>
       </div>
 
-      <!-- TALMUD-STYLE WRAPPING FOLIO: Left Margin (Left Seat), Center Core (Trick Table), Right Margin (Right Seat) -->
+      <!-- TALMUD-STYLE 3-COLUMN TABLE: Left Seat | Center Trick Table | Right Seat -->
       <div class="talmud-folio">
-        <!-- Left Commentary Column: Opponent to Your Left -->
         <aside id="leftSeatColumn" class="folio-margin panel"></aside>
 
-        <!-- Center Mishnah/Gemara Core: The Trick Table -->
         <main class="folio-center panel">
           <div class="space-between" style="margin-bottom:8px;">
-            <h3 id="turnPromptTitle" style="font-size:1rem;">Center Trick Table</h3>
+            <h3 id="turnPromptTitle" style="font-size:0.98rem;">Center Trick Table</h3>
             <span id="leadSuitBadge" class="badge">Any Suit May Lead</span>
           </div>
           <div id="trickTable" class="trick-arena"></div>
-          <div id="tableFooterHint" class="subtitle" style="text-align:center;margin-top:6px;">
+          <div class="subtitle" style="text-align:center;margin-top:6px;">
             Highest card of opening suit wins, unless a Helicopter trump is played.
           </div>
         </main>
 
-        <!-- Right Commentary Column: Opponent to Your Right -->
         <aside id="rightSeatColumn" class="folio-margin panel"></aside>
       </div>
 
-      <!-- Bottom Margin Footnote: Your Communicated Card & Fanned Hand Dock -->
+      <!-- BOTTOM DOCK: Left = Your Table Cards (Communicated / Reserve) | Right = Your Fanned Hand -->
       <div class="panel bottom-hand-dock" id="myHandPanel">
         <div class="space-between">
           <div class="flex-row">
             <h3 id="mySeatHeader" style="margin-bottom:0;">Your Hand</h3>
             <span id="myTurnPill" class="badge amber hidden">YOUR TURN</span>
           </div>
-          <div class="flex-row">
-            <button id="btnOpenComm" class="btn-emerald btn-sm" onclick="openCommModal()">📡 Communicate Card</button>
-          </div>
+          <button id="btnOpenComm" class="btn-emerald btn-sm" onclick="openCommModal()">📡 Communicate Card</button>
         </div>
 
-        <div class="my-dock-body">
-          <!-- Your Publicly Communicated Card & Paragliding Reserve -->
-          <div id="myTableCardsArea" class="my-table-cards hidden"></div>
-          <!-- Your Fanned Hand -->
+        <div class="my-dock-split">
+          <div id="myTableCardsArea" class="my-table-cards"></div>
           <div id="myHandCards" class="hand-fan"></div>
         </div>
       </div>
@@ -304,6 +300,6 @@
     </div>
   </div>
 
-  <script src="game.js"></script>
+  <script src="game.js?v=3"></script>
 </body>
 </html>

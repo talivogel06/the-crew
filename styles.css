@@ -24,26 +24,26 @@ body {
   color: var(--text-main);
   min-height: 100vh;
   line-height: 1.45;
-  padding: 14px;
+  padding: 12px;
 }
 
 .container {
-  max-width: 1060px;
+  max-width: 1260px;
   margin: 0 auto;
 }
 
 .panel {
   background: var(--panel-bg);
   border: 1px solid var(--panel-border);
-  border-radius: 16px;
-  padding: 18px 20px;
-  margin-bottom: 14px;
+  border-radius: 14px;
+  padding: 14px 18px;
+  margin-bottom: 12px;
   box-shadow: 0 12px 32px rgba(0, 0, 0, 0.5);
   backdrop-filter: blur(8px);
 }
 
 h1 {
-  font-size: 1.45rem;
+  font-size: 1.35rem;
   font-weight: 800;
   letter-spacing: 0.01em;
   color: #fff;
@@ -68,7 +68,7 @@ h3 {
 
 .subtitle {
   color: var(--text-muted);
-  font-size: 0.85rem;
+  font-size: 0.83rem;
   margin-top: 2px;
 }
 
@@ -76,9 +76,9 @@ h3 {
   display: inline-flex;
   align-items: center;
   gap: 6px;
-  font-size: 0.75rem;
+  font-size: 0.74rem;
   font-weight: 700;
-  padding: 4px 11px;
+  padding: 4px 10px;
   border-radius: 999px;
   background: rgba(45, 212, 191, 0.14);
   color: var(--accent-teal);
@@ -101,6 +101,91 @@ h3 {
   display: grid;
   grid-template-columns: repeat(auto-fit, minmax(210px, 1fr));
   gap: 12px;
+}
+
+/* =====================================================================
+   TALMUD-STYLE FOLIO LAYOUT (Side Margins Wrapping Center Game Table)
+   ===================================================================== */
+.talmud-folio {
+  display: grid;
+  grid-template-columns: 260px minmax(360px, 1fr) 260px;
+  gap: 12px;
+  align-items: stretch;
+  margin-bottom: 12px;
+}
+
+@media (max-width: 960px) {
+  .talmud-folio {
+    grid-template-columns: 1fr;
+  }
+}
+
+.folio-margin {
+  margin-bottom: 0;
+  display: flex;
+  flex-direction: column;
+  justify-content: space-between;
+  border-color: rgba(56, 189, 248, 0.22);
+  background: rgba(8, 19, 38, 0.94);
+  transition: border-color 0.2s ease, box-shadow 0.2s ease;
+}
+
+.folio-margin.active-turn {
+  border-color: var(--accent-amber);
+  box-shadow: 0 0 22px rgba(251, 191, 36, 0.22);
+}
+
+.folio-center {
+  margin-bottom: 0;
+  display: flex;
+  flex-direction: column;
+  justify-content: space-between;
+  border: 1.5px solid rgba(56, 189, 248, 0.4);
+  background: radial-gradient(circle at 50% 50%, rgba(15, 41, 74, 0.95) 0%, rgba(7, 17, 34, 0.98) 100%);
+}
+
+.margin-seat-header {
+  border-bottom: 1px solid rgba(148, 163, 184, 0.16);
+  padding-bottom: 8px;
+  margin-bottom: 10px;
+}
+
+.margin-comm-zone {
+  flex: 1;
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  justify-content: center;
+  background: rgba(4, 13, 26, 0.5);
+  border: 1px dashed rgba(56, 189, 248, 0.18);
+  border-radius: 10px;
+  padding: 10px;
+  min-height: 155px;
+  text-align: center;
+}
+
+.bottom-hand-dock.active-turn {
+  border-color: var(--accent-amber);
+  box-shadow: 0 0 22px rgba(251, 191, 36, 0.22);
+}
+
+.my-dock-body {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  gap: 22px;
+  flex-wrap: wrap;
+  margin-top: 8px;
+}
+
+.my-table-cards {
+  display: flex;
+  align-items: center;
+  gap: 12px;
+  padding: 10px 14px;
+  background: rgba(4, 13, 26, 0.55);
+  border: 1px dashed rgba(56, 189, 248, 0.28);
+  border-radius: 12px;
 }
 
 label {
@@ -172,15 +257,15 @@ button:disabled {
 }
 
 .btn-sm {
-  padding: 6px 12px;
-  font-size: 0.78rem;
+  padding: 6px 11px;
+  font-size: 0.77rem;
   border-radius: 8px;
 }
 
 .flex-row {
   display: flex;
   align-items: center;
-  gap: 10px;
+  gap: 8px;
   flex-wrap: wrap;
 }
 
@@ -230,8 +315,8 @@ button:disabled {
 
 /* Saturated Playing Cards & Fanned Hand Layout */
 .playing-card {
-  width: 82px;
-  height: 118px;
+  width: 80px;
+  height: 114px;
   border-radius: 11px;
   padding: 7px 8px;
   display: inline-flex;
@@ -274,8 +359,8 @@ button:disabled {
   justify-content: center;
   align-items: flex-end;
   flex-wrap: wrap;
-  padding: 18px 16px 8px 30px;
-  min-height: 145px;
+  padding: 16px 12px 6px 26px;
+  min-height: 136px;
 }
 
 .hand-fan .playing-card {
@@ -313,13 +398,13 @@ button:disabled {
   display: flex;
   justify-content: space-between;
   align-items: center;
-  font-size: 1.15rem;
+  font-size: 1.12rem;
   line-height: 1;
 }
 
 .card-watermark {
   text-align: center;
-  font-size: 1.95rem;
+  font-size: 1.9rem;
   line-height: 1;
   opacity: 0.92;
   filter: drop-shadow(0 2px 4px rgba(0, 0, 0, 0.35));
@@ -329,25 +414,10 @@ button:disabled {
   display: flex;
   justify-content: space-between;
   align-items: center;
-  font-size: 0.72rem;
+  font-size: 0.7rem;
   text-transform: uppercase;
   letter-spacing: 0.04em;
   opacity: 0.95;
-}
-
-.card-reminder-pill {
-  position: absolute;
-  top: -9px;
-  right: -6px;
-  background: #0f172a;
-  color: var(--accent-amber);
-  border: 1.5px solid var(--accent-amber);
-  border-radius: 6px;
-  font-size: 0.62rem;
-  padding: 1px 5px;
-  font-weight: 800;
-  text-shadow: none;
-  z-index: 5;
 }
 
 .sonar-marker {
@@ -372,17 +442,16 @@ button:disabled {
 
 /* Center Trick Arena */
 .trick-arena {
-  min-height: 170px;
-  background: radial-gradient(circle, rgba(56, 189, 248, 0.14) 0%, rgba(4, 13, 26, 0.75) 80%);
-  border: 1px solid rgba(56, 189, 248, 0.25);
+  min-height: 195px;
+  background: radial-gradient(circle, rgba(56, 189, 248, 0.16) 0%, rgba(4, 13, 26, 0.78) 80%);
+  border: 1px solid rgba(56, 189, 248, 0.28);
   border-radius: 16px;
-  padding: 18px;
+  padding: 20px;
   display: flex;
   justify-content: center;
   align-items: center;
-  gap: 28px;
+  gap: 24px;
   flex-wrap: wrap;
-  margin: 10px 0;
 }
 
 .trick-slot {
@@ -396,33 +465,27 @@ button:disabled {
   font-size: 0.8rem;
   font-weight: 700;
   color: #cbd5e1;
-  background: rgba(15, 23, 42, 0.8);
+  background: rgba(15, 23, 42, 0.85);
   padding: 2px 10px;
   border-radius: 999px;
-  border: 1px solid rgba(148, 163, 184, 0.2);
+  border: 1px solid rgba(148, 163, 184, 0.25);
 }
 
-/* Player Seat Cards */
+/* Player Seat Cards (Lobby) */
 .seat-card {
   background: rgba(4, 13, 26, 0.65);
   border: 1px solid rgba(56, 189, 248, 0.2);
   border-radius: 12px;
   padding: 12px 14px;
-  transition: border-color 0.2s ease, box-shadow 0.2s ease;
-}
-
-.seat-card.active-turn {
-  border-color: var(--accent-amber);
-  box-shadow: 0 0 20px rgba(251, 191, 36, 0.2);
 }
 
 .token-dot {
   display: inline-flex;
   align-items: center;
   gap: 5px;
-  padding: 4px 10px;
+  padding: 4px 9px;
   border-radius: 999px;
-  font-size: 0.75rem;
+  font-size: 0.72rem;
   font-weight: 700;
 }
 

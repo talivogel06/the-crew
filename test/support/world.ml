@@ -106,7 +106,7 @@ and run client : State.msg Vdom.Cmd.t -> unit = function
   | _ -> failwith "unknown command"
 
 let client world id =
-  let model, _ = State.init id in
+  let model, _ = State.init ~testing:true id in
   { world; model; timers = []; online = true; lose_replies = false }
 
 let page client = View.view client.model

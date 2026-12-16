@@ -12,7 +12,18 @@ type assignment =
       (** These players are picked before seeing any cards, and each secretly
           draws this many color cards to win. *)
 
-type role = Guide | Left_of_guide | Right_of_guide | Taker
+type role =
+  | Guide
+  | Left_of_guide
+  | Right_of_guide
+  | Taker
+  | First_of_pair  (** The player to the guide's left. With Ghost, the guide. *)
+  | Second_of_pair  (** To the guide's right. With Ghost, the scout. *)
+  | Helper  (** To the guide's left. With Ghost, the scout. *)
+
+(** Who takes on the task when two people play with Ghost. Some tasks leave no
+    choice. *)
+type with_ghost = Same | Guide_takes_it | Guide_and_scout_take_it
 
 type ask =
   | Number of int * int  (** From the first to the second. *)
@@ -37,6 +48,7 @@ type talkers = Anyone | Only_guide | All_but_guide | All_but_taker
 
 type record = {
   guide : Seat.t;
+  ghost : Seat.t option;
   takers : Seat.t list;  (** Whoever took on the task, if it isn't shared. *)
   noted : (Seat.t * Card.t) list;  (** Cards drawn before dealing. *)
   target : int option;  (** The sum that the guide doesn't know. *)
@@ -68,6 +80,8 @@ type t = {
   random : bool;  (** The back of the card doesn't show the difficulty. *)
   difficulty : difficulty;
   text : string;
+  with_ghost : with_ghost;
+  text_with_ghost : string;
   assignment : assignment;
   questions : question list;
   highest_token : int option;
@@ -82,5 +96,9 @@ type t = {
 val all : t list
 val find : int -> t option
 
-val seat_of_role : guide:Seat.t -> takers:Seat.t list -> role -> Seat.t
+val scout : guide:Seat.t -> ghost:Seat.t option -> Seat.t option
+(** With Ghost, the person who isn't the guide. They play for Ghost. *)
+
+val seat_of_role :
+  guide:Seat.t -> ghost:Seat.t option -> takers:Seat.t list -> role -> Seat.t
 (** Raises [Invalid_argument] for [Taker] if there is none. *)

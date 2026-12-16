@@ -56,7 +56,10 @@ let database_url () =
 
 let () =
   Random.self_init ();
-  let server = { Sync.http; url = database_url () } in
-  let app = App.View.app (player_id ()) in
+  let url = database_url () in
+  let server = { Sync.http; url } in
+  (* The test server swaps in an address of its own. *)
+  let testing = not (String.starts_with ~prefix:"https://" url) in
+  let app = App.View.app ~testing (player_id ()) in
   let running = Vdom_blit.run ~env:(handle server) app in
   Element.append_child (Document.body document) (Vdom_blit.dom running)

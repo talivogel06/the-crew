@@ -201,6 +201,8 @@ let pick_takers = function
 let vote = "Who will take on this task? Nobody sees your vote until all are in."
 let vote_yes = "I'll take it"
 let vote_no = "Not me"
+let ghost_yes = "Ghost takes it"
+let ghost_no = "Not Ghost"
 let pick_volunteer = "More than one of you volunteered. Pick who takes it on."
 let give_to name = "Give it to " ^ name
 
@@ -256,7 +258,42 @@ let past_round ({ place; task = t; spaces = n } : Game.past_round) =
     (task t)
     (if n = 0 then "failed" else spaces n)
 
+(* Playing with Ghost *)
+
+let for_ghost = "👻 For Ghost"
+
+let ghost_offer =
+  "Only two of you? Ghost can be your third crew member. Whoever isn't the \
+   guide is the scout, and plays for Ghost. You get 2 communication tokens."
+
+let ghost_seat name = "👻 Add Ghost After " ^ name
+
+let ghost_hand ~face_down =
+  if face_down = 0 then "All of Ghost's cards are face up."
+  else Printf.sprintf
+    "Only the face-up cards can be played. %d more are face down underneath, \
+     and turn over after the trick."
+    face_down
+
+(* Taking back a card *)
+
+let take_backs_rule =
+  "House rule, for the rounds you deal: after playing a card, you may take it \
+   back and communicate it instead, until someone else acts. The button appears \
+   at the top of your hand."
+
+let take_back card_ position =
+  Printf.sprintf "↩️ Take back %s and communicate it: %s" (card card_)
+    (position_meaning position)
+
+let no_take_back card_ why =
+  Printf.sprintf "↩️ You can't take back %s. %s" (card card_)
+    why
+
 let event name : Game.event -> string = function
+  | Took_back seat ->
+      Printf.sprintf "↩️ %s took back a card and communicated it instead."
+        (name seat)
   | Nobody_volunteered ->
       "Nobody who can take the task volunteered, so everyone votes again."
   | Hands_passed ->
@@ -300,7 +337,7 @@ let error : Game.error -> string = function
       "It must be your highest, lowest, or only card of that suit."
   | Already_communicated -> "That card has already been communicated."
   | No_tokens_left ->
-      "All 3 shared communication tokens have been used this round."
+      "All the communication tokens have been used this round."
   | No_communication_here -> "You can't communicate while paragliding."
   | Holding_bicycle ->
       "You can't communicate while you hold a card with a bicycle."
@@ -319,6 +356,9 @@ let error : Game.error -> string = function
       "The task doesn't let you communicate this round."
   | Tricks_left -> "Finish all the tricks first."
   | Already_recorded -> "That round has already been recorded."
+  | Needs_two_players -> "Ghost only plays when there are exactly 2 of you."
+  | Ghost_cannot_communicate -> "Ghost can't communicate."
+  | Cannot_take_back -> "It's too late: something has happened since."
 
 let failure : Sync.failure -> string = function
   | Unreachable ->

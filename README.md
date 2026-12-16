@@ -1,7 +1,7 @@
 # The Crew
 
-A three-player web version of The Crew, written in OCaml. It runs entirely in
-the browser and shares rooms through Firestore.
+A web version of The Crew for three players, or for two with Ghost, written in
+OCaml. It runs entirely in the browser and shares rooms through Firestore.
 
 ## Set up (once)
 
@@ -24,13 +24,13 @@ export ac_cv_func_pipe2=no ac_cv_func_dup3=no
 ```sh
 dune build --watch       # rebuild whenever a file is saved
 python3 dev/server.py    # in another terminal: http://localhost:8000
-dune test                # no browser needed, about 30 seconds
+dune test                # no browser needed, about 45 seconds
 ```
 
 The local server keeps rooms in its own memory, so it never touches real games.
 To be several players at once, use a different browser or a private window for
-each one: tabs in the same browser count as the same player. You can also add
-simulated crewmates, or use Local Pass & Play.
+each one: tabs in the same browser count as the same player. Only the
+local server also offers "Test Alone", where you play every hand yourself.
 
 ## Where things are
 

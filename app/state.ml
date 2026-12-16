@@ -4,7 +4,9 @@
 
 open Rules
 
-type place = Local | Online of string  (** The room code. *)
+type place =
+  | Local  (** One person trying the game out, who can see every hand. *)
+  | Online of string  (** The room code. *)
 
 (** The round settings being edited, before they are dealt. *)
 type form = {
@@ -39,6 +41,7 @@ type session = {
 type screen = Lobby of { busy : bool } | In_room of session
 
 type model = {
+  testing : bool;  (** Offers to play alone. Never on for real players. *)
   player_id : string;
   name : string;
   code : string;
@@ -50,7 +53,7 @@ type model = {
 type msg =
   | Set_name of string
   | Set_code of string
-  | Play_locally
+  | Play_locally of { ghost : bool }
   | Create_room
   | Create_with of int
   | Created of string * (Sync.snapshot, Sync.failure) result
@@ -92,8 +95,9 @@ let form_of_settings (settings : Game.settings) =
   { settings; fog_size; task = ""; takers = [] }
 
 (** How many players this task needs before dealing. *)
-let takers_needed (task : Task.t) =
+let takers_needed ~ghost (task : Task.t) =
   match task.assignment with
+  | _ when ghost -> 0
   | Before_dealing { players; _ } -> players
   | Everyone | Volunteer _ -> 0
 
@@ -106,28 +110,29 @@ let toggle_taker ~limit seat form =
   in
   { form with takers }
 
-let task_of_form form : Game.task =
+let task_of_form ~ghost form : Game.task =
   let typed = String.trim form.task in
   match int_of_string_opt typed with
   | None -> Written typed
   | Some number ->
       let needed =
-        Option.fold ~none:0 ~some:takers_needed (Task.find number)
+        Option.fold ~none:0 ~some:(takers_needed ~ghost) (Task.find number)
       in
       let takers, _ = Random_order.take needed form.takers in
       Numbered { number; takers }
 
-let settings_of_form form : Game.settings =
+let settings_of_form ~ghost form : Game.settings =
   let place : Game.place =
     match (form.settings.place, int_of_string_opt form.fog_size) with
     | Space (Fog _), Some size -> Space (Fog size)
     | place, _ -> place
   in
-  { form.settings with place; task = task_of_form form }
+  { form.settings with place; task = task_of_form ~ghost form }
 
-let init player_id =
+let init ?(testing = false) player_id =
   Vdom.return
     {
+      testing;
       player_id;
       name = "";
       code = "";
@@ -288,11 +293,15 @@ let update_lobby model msg =
   match msg with
   | Set_name name -> Vdom.return { model with name }
   | Set_code code -> Vdom.return { model with code }
-  | Play_locally ->
-      let add room =
-        Result.value (Game.apply room Add_crewmate) ~default:room
+  | Play_locally { ghost } when model.testing ->
+      let add action room =
+        Result.value (Game.apply room action) ~default:room
       in
-      let room = add (add (Game.create (player model))) in
+      let room =
+        Game.create (player model)
+        |> add Add_crewmate
+        |> add (if ghost then Add_ghost { after = Second } else Add_crewmate)
+      in
       enter model Local { room; version = "" }
   | Create_room -> busy [ Random (fun seed -> Create_with seed) ]
   | Create_with seed ->
@@ -310,7 +319,9 @@ let update_lobby model msg =
       | code when String.length code <> 5 -> failed Text.bad_room_code
       | code ->
           let join server send =
-            Sync.join server code (player model) (fun outcome ->
+            (* Coming back without typing a name keeps the old one. *)
+            let rename = String.trim model.name <> "" in
+            Sync.join server code ~rename (player model) (fun outcome ->
                 send (Joined (code, outcome)))
           in
           busy [ With_server join ])
@@ -326,7 +337,7 @@ let update_session model session msg =
   match msg with
   | Leave ->
       Vdom.return { model with screen = Lobby { busy = false }; error = None }
-  | View_as viewer -> 
+  | View_as viewer when session.place = Local ->
       set { session with viewer; modal = None; picks = []; answer = None }
   | Edit_form edit -> set { session with form = edit session.form }
   | Open modal -> set { session with modal = Some modal }

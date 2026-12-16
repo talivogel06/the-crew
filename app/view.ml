@@ -118,13 +118,17 @@ let lobby model ~busy =
                    ~a:[ attr "placeholder" "e.g., Tali"; int_attr "maxlength" 18 ]
                    (fun s -> Set_name s));
               subtitle
-                "Start a multiplayer room for you and 2 friends, or play all 3 \
-                 hands locally on one screen.";
-              row
-                [
-                  button ~enabled "primary" "Create Online Room" Create_room;
-                  button ~enabled "ghost" "Local Pass & Play" Play_locally;
-                ];
+                "Then share its code with your crew: 1 friend to play with \
+                 Ghost, or 2 friends.";
+              row [ button ~enabled "primary" "Create Online Room" Create_room ];
+              cond model.testing (fun () ->
+                  row
+                    [
+                      button ~enabled ~small:true "ghost" "Test Alone"
+                        (Play_locally { ghost = false });
+                      button ~enabled ~small:true "ghost" "Test Alone with Ghost"
+                        (Play_locally { ghost = true });
+                    ]);
             ];
           panel
             [
@@ -172,15 +176,14 @@ let place_picker form msg =
 
 let seat_switcher session =
   let crew = (room session).crew in
-  let simulated (p : Game.player) = String.starts_with ~prefix:"sim_" p.id in
-  if not (List.exists simulated crew) then empty
+  if session.place <> Local then empty
   else
     row
       (List.map
          (fun (p : Game.player) ->
            let kind = if p.id = session.viewer then "amber" else "ghost" in
            button ~small:true kind ("View: " ^ p.name) (View_as p.id))
-         crew)
+         (List.filter (fun (p : Game.player) -> p.id <> Game.ghost_id) crew))
 
 let roster session =
   let room = room session in
@@ -192,7 +195,9 @@ let roster session =
           let you = if player.id = session.viewer then " (You)" else "" in
           [
             strong (Printf.sprintf "Seat %d: %s%s" number player.name you);
-            subtitle "Ready";
+            subtitle
+              (if player.id = Game.ghost_id then "Played by the scout"
+               else "Ready");
           ]
       | None ->
           [
@@ -209,14 +214,14 @@ let roster session =
   panel [ heading 3 "Crew Roster"; grid 3 (List.map seat_card Seat.all) ]
 
 (** What the typed number means, to check against the card. *)
-let task_preview ~name form =
-  match task_of_form form with
+let task_preview ~ghost ~name form =
+  match task_of_form ~ghost form with
   | Written _ -> subtitle "The app can judge the task if you enter its number."
   | Numbered { number; takers } -> (
       match Task.find number with
       | None -> subtitle (Text.error No_such_task)
       | Some task ->
-          let needed = takers_needed task in
+          let needed = takers_needed ~ghost task in
           let toggle seat =
             let chosen = List.mem seat takers in
             button ~small:true
@@ -232,7 +237,7 @@ let task_preview ~name form =
                   strong (Printf.sprintf "Task %d" number);
                   badge ~kind:"amber" (Text.difficulty task.difficulty);
                 ];
-              div [ text task.text ];
+              div [ text (if ghost then task.text_with_ghost else task.text) ];
               cond (needed > 0) (fun () ->
                   fragment
                     [
@@ -242,13 +247,13 @@ let task_preview ~name form =
             ])
 
 (** Whether the cards can be dealt for this task. *)
-let is_task_ready form =
-  match task_of_form form with
+let is_task_ready ~ghost form =
+  match task_of_form ~ghost form with
   | Written _ -> true
   | Numbered { number; takers } -> (
       match Task.find number with
       | None -> false
-      | Some task -> List.length takers = takers_needed task)
+      | Some task -> List.length takers = takers_needed ~ghost task)
 
 let recent_results room =
   let latest, _ = Random_order.take 5 room.Game.results in
@@ -259,14 +264,37 @@ let recent_results room =
           div (List.map (fun x -> div [ text (Text.past_round x) ]) latest);
         ])
 
+(** Two people can add Ghost, and take it out again if a friend turns up. *)
+let ghost_panel session =
+  let room = room session in
+  match (Game.ghost room, room.crew) with
+  | Some _, _ ->
+      panel
+        [
+          spread
+            [
+              subtitle Text.ghost_offer;
+              button ~small:true "ghost" "Remove Ghost" (Act Remove_ghost);
+            ];
+        ]
+  | None, [ one; two ] ->
+      let add (p : Game.player) after =
+        button ~small:true "amber" (Text.ghost_seat p.name)
+          (Act (Add_ghost { after }))
+      in
+      panel
+        [ subtitle Text.ghost_offer; row [ add one First; add two Second ] ]
+  | None, _ -> empty
+
 let setup session =
   let room = room session in
+  let ghost = Option.is_some (Game.ghost room) in
   let form = session.form in
   let crew_size = List.length room.crew in
   let change edit =
     Edit_form (fun form -> { form with settings = edit form.settings })
   in
-  let settings = settings_of_form form in
+  let settings = settings_of_form ~ghost form in
   fragment
     [
       panel
@@ -282,13 +310,16 @@ let setup session =
                           text "Room Code: ";
                           txt_span ~a:[ class_ "room-code" ] code;
                         ]
-                  | Local -> heading 2 "Local Pass & Play");
+                  | Local -> heading 2 "Testing Alone");
                   subtitle (Printf.sprintf "%d / 3 Crew Members Ready" crew_size);
+                  cond (crew_size < 2) (fun () ->
+                      subtitle "You need 3 players, or 2 players and Ghost.");
                 ];
               seat_switcher session;
             ];
         ];
       roster session;
+      ghost_panel session;
       panel
         [
           heading 2 "🗺️ Where is the crew marker?";
@@ -306,7 +337,9 @@ let setup session =
                      Edit_form (fun form -> { form with fog_size })))
           | Space Dog_sled ->
               field "Who is steering?"
-                (choose_from Seat.all ~selected:settings.driver
+                (choose_from
+                   (List.filter (fun s -> Game.ghost room <> Some s) Seat.all)
+                   ~selected:settings.driver
                    ~label:(Game.name room) (fun driver ->
                      change (fun settings -> { settings with driver })))
           | Space _ | Special_stage -> empty);
@@ -321,7 +354,17 @@ let setup session =
                   "The number on the card, e.g. 41, or what the task says";
               ]
             (fun task -> Edit_form (fun form -> { form with task; takers = [] }));
-          task_preview ~name:(Game.name room) form;
+          task_preview ~ghost ~name:(Game.name room) form;
+          div
+            ~a:[ class_ "house-rule" ]
+            [
+              button ~small:true
+                (if settings.take_backs then "amber" else "ghost")
+                (if settings.take_backs then "↩️ Take-Backs: On"
+                 else "↩️ Take-Backs: Off")
+                (change (fun s -> { s with take_backs = not s.take_backs }));
+              subtitle Text.take_backs_rule;
+            ];
           row
             [
               button "primary" "🃏 Deal Cards & Start Round"
@@ -329,11 +372,8 @@ let setup session =
                 ~enabled:
                   (crew_size = 3
                   && Option.is_none session.saving
-                  && is_task_ready form)
+                  && is_task_ready ~ghost form)
                 (Act_randomly (fun seed -> Deal { settings; seed }));
-              cond (crew_size < 3) (fun () ->
-                  button ~small:true "ghost" "+ Add Simulated Crewmate"
-                    (Act Add_crewmate));
             ];
         ];
       recent_results room;
@@ -376,6 +416,8 @@ let status_bar t =
                   badge ~kind:"amber"
                     (Printf.sprintf "Trick %d / %d" (Game.trick_number round)
                        (Game.total_tricks round));
+                  cond t.settings.take_backs (fun () ->
+                      badge "↩️ Take-Backs On");
                   (match t.settings.place with
                   | Space (Fog _) ->
                       badge
@@ -402,7 +444,7 @@ let is_revealed t =
 let task_details t =
   let round = t.round in
   let revealed = is_revealed t in
-  let mine seat = Seat.equal seat t.me in
+  let mine seat = List.mem seat (Game.plays_for round t.me) in
   let answer (_, seat, (q : Task.question), given) =
     match given with
     | Some given when mine seat || revealed || not q.secret ->
@@ -442,7 +484,8 @@ let task_panel t =
     match (t.settings.task, Game.task t.settings) with
     | (Numbered _ as numbered), Some task ->
         ( Text.task numbered,
-          task.text,
+          (if Option.is_some t.round.ghost then task.text_with_ghost
+           else task.text),
           [ badge ~kind:"amber" (Text.difficulty task.difficulty) ] )
     | written, _ -> ("Task", Text.task written, [])
   in
@@ -599,7 +642,7 @@ let communications t =
           ]
       | Some (Held_by seat) ->
           [
-            card ~tag:"REMINDER" ~position c;
+            card ~position c;
             div [ strong (t.name seat); subtitle (Text.position_meaning position) ];
           ]
       | None -> []
@@ -617,7 +660,7 @@ let communications t =
                 "Use a green token before a trick starts (never during a \
                  trick, never on Helicopters).";
             ];
-          row (List.init Game.tokens token);
+          row (List.init (Game.tokens t.round) token);
         ];
       (match t.round.communications with
       | [] -> subtitle "No cards communicated yet this round."
@@ -626,14 +669,26 @@ let communications t =
 
 let special_action t =
   let session = t.session in
+  (* Clicks are ignored while the last one is being saved, so show that. *)
+  let button ?(enabled = true) =
+    button ~enabled:(enabled && Option.is_none session.saving)
+  in
+  let waiting = Game.waiting_for t.settings t.round in
+  (* The scout answers for themselves first, and then for Ghost. *)
+  let mine = Game.plays_for t.round t.me in
+  let actor = List.find_opt (fun s -> List.mem s waiting) mine in
+  let me = Option.value actor ~default:t.me in
+  let for_ghost = Option.equal Seat.equal t.round.ghost actor in
+  let for_ghost = for_ghost && Option.is_some actor in
   let action ?(about = Text.place_name t.settings.place) title contents =
+    let about = if for_ghost then Text.for_ghost ^ ": " ^ about else about in
     panel ~kind:"special-action"
       (heading 3 about :: subtitle title :: contents)
   in
   let about = "🎯 Before the First Trick" in
   let swappable () =
     pickable session ~limit:1
-      (Card.remove Card.guide (Seat.get t.round.hands t.me))
+      (Card.remove Card.guide (Seat.get t.round.hands me))
   in
   let waiting_for seats =
     subtitle (Text.waiting_for (List.map t.name seats))
@@ -646,33 +701,32 @@ let special_action t =
   match t.round.pending with
   | [] -> empty
   | _ when Option.is_some session.held_trick -> empty
-  | Voting votes :: _ ->
-      let voted seat = Option.is_some (Seat.get votes seat) in
+  | Voting _ :: _ ->
       let vote kind label willing =
-        button ~small:true kind label (Act (Vote { seat = t.me; willing }))
+        button ~small:true kind label (Act (Vote { seat = me; willing }))
       in
       action ~about Text.vote
         [
-          (if voted t.me then
-             waiting_for (List.filter (fun s -> not (voted s)) Seat.all)
+          (if Option.is_none actor then waiting_for waiting
            else
-             row
-               [
-                 vote "amber" Text.vote_yes true; vote "ghost" Text.vote_no false;
-               ]);
+             let yes, no =
+               if for_ghost then (Text.ghost_yes, Text.ghost_no)
+               else (Text.vote_yes, Text.vote_no)
+             in
+             row [ vote "amber" yes true; vote "ghost" no false ]);
         ]
   | Picking_taker volunteers :: _ ->
-      if Seat.equal t.me t.round.guide then
+      if Option.is_some actor then
         let give taker =
           button ~small:true "amber"
             (Text.give_to (t.name taker))
-            (Act (Pick_taker { seat = t.me; taker }))
+            (Act (Pick_taker { seat = me; taker }))
         in
         action ~about Text.pick_volunteer [ row (List.map give volunteers) ]
       else action ~about (Text.waiting_for [ t.name t.round.guide ]) []
   | Questions :: _ -> (
       let open_ = Game.open_questions t.settings t.round in
-      match List.find_opt (fun (_, s, _) -> Seat.equal s t.me) open_ with
+      match List.find_opt (fun (_, s, _) -> Seat.equal s me) open_ with
       | None ->
           let seats = List.map (fun (_, seat, _) -> seat) open_ in
           action ~about (Text.waiting_for (List.map t.name seats)) []
@@ -691,7 +745,7 @@ let special_action t =
                     ]
                   [ text (Text.answer t.name a) ]
           in
-          let options = Game.possible_answers t.round t.me q.ask in
+          let options = Game.possible_answers t.round me q.ask in
           action ~about (Text.ask q.ask)
             [
               cond q.secret (fun () -> subtitle Text.secret_question);
@@ -699,12 +753,12 @@ let special_action t =
               (match session.answer with
               | Some answer when List.mem answer options ->
                   button ~small:true "amber" "Confirm"
-                    (Act (Answer { seat = t.me; question; answer }))
+                    (Act (Answer { seat = me; question; answer }))
               | Some _ | None ->
                   button ~small:true "amber" "Confirm" ~enabled:false Close);
             ])
   | Scooter_swap { holder; offer = None } :: _ ->
-      if not (Seat.equal holder t.me) then
+      if Option.is_none actor then
         action (Text.scooter_waiting (t.name holder)) []
       else
         action Text.scooter_offer
@@ -715,30 +769,29 @@ let special_action t =
                  (fun target ->
                    with_pick
                      ("Swap with " ^ t.name target)
-                     (fun card -> Offer_swap { seat = t.me; target; card }))
-                 [ Seat.left t.me; Seat.right t.me ]);
+                     (fun card -> Offer_swap { seat = me; target; card }))
+                 (Game.swap_targets t.round me));
           ]
   | Scooter_swap { holder; offer = Some (target, _) } :: _ ->
-      if not (Seat.equal target t.me) then
+      if Option.is_none actor then
         action (Text.scooter_waiting (t.name target)) []
       else
         action
           (Text.scooter_return (t.name holder))
           [
             swappable ();
-            with_pick "Confirm" (fun card -> Return_swap { seat = t.me; card });
+            with_pick "Confirm" (fun card -> Return_swap { seat = me; card });
           ]
-  | Choosing { choice; picks } :: _ ->
-      let waiting = List.filter (fun s -> Seat.get picks s = []) Seat.all in
-      if List.mem t.me waiting then
+  | Choosing { choice; _ } :: _ ->
+      if Option.is_some actor then
         let wanted = Game.cards_to_choose choice in
         let cards = session.picks in
         action (Text.choice choice)
           [
-            pickable session ~limit:wanted (Game.choosable t.round choice t.me);
+            pickable session ~limit:wanted (Game.choosable t.round choice me);
             button ~small:true "amber" "Confirm"
               ~enabled:(List.length cards = wanted)
-              (Act_randomly (fun seed -> Choose { seat = t.me; cards; seed }));
+              (Act_randomly (fun seed -> Choose { seat = me; cards; seed }));
           ]
       else
         action (Text.choice choice)
@@ -779,7 +832,9 @@ let dog_sled t =
   | Space _ | Special_stage -> empty
 
 let guide_mark t seat =
-  if Game.guide t.settings t.round = Some seat then " 🧭 (Guide)" else ""
+  if Game.guide t.settings t.round = Some seat then " 🧭 (Guide)"
+  else if Game.scout t.round = Some seat then " 🔭 (Scout)"
+  else ""
 
 let opponents t =
   let opponent seat =
@@ -804,7 +859,56 @@ let opponents t =
   in
   div
     ~a:[ class_ "grid-2 opponents" ]
-    (List.map opponent [ Seat.left t.me; Seat.right t.me ])
+    (List.map opponent
+       (List.filter
+          (fun s -> t.round.ghost <> Some s)
+          [ Seat.left t.me; Seat.right t.me ]))
+
+(** Both players see Ghost's face-up cards. The scout plays them. *)
+let ghost_hand t =
+  match t.round.ghost with
+  | None -> empty
+  | Some ghost ->
+      let round = t.round in
+      let mine = List.mem ghost (Game.plays_for round t.me) in
+      let ready =
+        mine
+        && Option.is_none t.session.held_trick
+        && Option.is_none t.session.saving
+      in
+      let my_turn = ready && Game.turn round = Some ghost in
+      let legal = if ready then Game.legal_plays round ghost else [] in
+      let show c =
+        let covers = List.exists (fun (p : Game.pile) -> Card.equal p.top c) in
+        let node =
+          if Card.mem c legal then
+            card ~on:(Act (Play { seat = ghost; card = c })) c
+          else card ~dim:my_turn c
+        in
+        div
+          ~a:[ class_ (if covers round.piles then "pile covering" else "pile") ]
+          [ node ]
+      in
+      panel
+        ~kind:(if my_turn then "ghost-hand my-turn" else "ghost-hand")
+        [
+          heading 3
+            (Printf.sprintf "👻 Ghost%s • Tricks Won: %d"
+               (if mine then " (You play these)" else "")
+               (Game.tricks_won round ghost));
+          subtitle (Text.ghost_hand ~face_down:(List.length round.piles));
+          div ~a:[ class_ "piles" ]
+            (List.map show (Seat.get round.hands ghost));
+        ]
+
+(** The card this player has just played, if they may still take it back, or
+    the reason that they can't. *)
+let take_back t =
+  match Game.possible_take_back t.settings t.round with
+  | Some ({ seat; card }, possible)
+    when Seat.equal seat t.me && Option.is_none t.session.saving ->
+      Some (card, possible)
+  | Some _ | None -> None
 
 let trick_cards t plays =
   div
@@ -832,7 +936,12 @@ let center_trick t =
   | None, None ->
       show "Center Trick" empty (waiting "Waiting for the special action...")
   | None, Some turn ->
-      let yours = if Seat.equal turn t.me then " (YOUR TURN)" else "" in
+      let yours =
+        if Seat.equal turn t.me then " (YOUR TURN)"
+        else if List.mem turn (Game.plays_for t.round t.me) then
+          " (YOU CHOOSE)"
+        else ""
+      in
       let title = "Turn: " ^ t.name turn ^ yours in
       (match t.round.table with
       | [] ->
@@ -864,8 +973,7 @@ let my_hand t =
   let play ?tag c =
     let position = communicated_position t c in
     let tag =
-      if Option.is_some position then Some "REMINDER"
-      else if Game.face_up round = Some c then Some "FACE UP"
+      if Game.face_up round = Some c then Some "FACE UP"
       else tag
     in
     if Card.mem c legal then
@@ -877,6 +985,7 @@ let my_hand t =
     && not (Game.finished round)
   in
   let can_communicate = Game.may_communicate t.settings round t.me in
+  let take_back = take_back t in
   let guide = guide_mark t t.me in
   panel
     ~kind:(if my_turn then "my-turn" else "")
@@ -890,17 +999,28 @@ let my_hand t =
                    guide
                    (Game.tricks_won round t.me));
               subtitle
-                (match can_communicate with
-                | Error
+                (match (take_back, can_communicate) with
+                | Some (c, Error why), _ -> Text.no_take_back c (Text.error why)
+                | _, Error
                     (( Holding_bicycle | No_communication_here
                      | Task_forbids_communication ) as why) ->
                     Text.error why
-                | Ok () | Error _ ->
+                | _, (Ok () | Error _) ->
                     "Click a highlighted card to play it, or communicate \
                      before a trick begins.");
             ];
-          button ~small:true "emerald" "📡 Communicate Card"
-            ~enabled:(Result.is_ok can_communicate) (Open (Communicate None));
+          row
+            [
+              (match take_back with
+              | Some (c, Ok position) ->
+                  button "amber" (Text.take_back c position)
+                    (Act_randomly
+                       (fun seed -> Take_back { seat = t.me; position; seed }))
+              | Some (_, Error _) | None -> empty);
+              button ~small:true "emerald" "📡 Communicate Card"
+                ~enabled:(Result.is_ok can_communicate)
+                (Open (Communicate None));
+            ];
         ];
       (match Seat.get round.reserves t.me with
       | None -> empty
@@ -962,8 +1082,8 @@ let modal model t =
         [
           subtitle
             "Choose one color card (never a Helicopter). It must be your \
-             highest, lowest, or only card of that suit. A Reminder tag stays \
-             on the card until played.";
+             highest, lowest, or only card of that suit. It stays \
+             marked until it is played.";
           card_grid (List.map show hand);
           (match selected with
           | None -> empty
@@ -1041,6 +1161,7 @@ let game model session round =
       dog_sled t;
       opponents t;
       center_trick t;
+      ghost_hand t;
       my_hand t;
       all_tricks t;
       modal model t;
@@ -1052,7 +1173,7 @@ let header model =
   let status =
     match model.screen with
     | Lobby _ -> empty
-    | In_room { place = Local; _ } -> badge "● Local Game"
+    | In_room { place = Local; _ } -> badge "● Testing Alone"
     | In_room { connected = true; _ } -> badge "● Online"
     | In_room { connected = false; _ } -> badge ~kind:"amber" "● Reconnecting..."
   in
@@ -1083,4 +1204,5 @@ let view model =
           | Some round -> game model session round));
     ]
 
-let app player_id = Vdom.app ~init:(init player_id) ~update ~view ()
+let app ?testing player_id =
+  Vdom.app ~init:(init ?testing player_id) ~update ~view ()

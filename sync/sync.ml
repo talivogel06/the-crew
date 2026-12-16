@@ -29,7 +29,7 @@ let encode room =
     (`Assoc
       [
         ( "fields",
-          `Assoc [ ("format", text "ocaml-3"); ("state", text state) ] );
+          `Assoc [ ("format", text "ocaml-4"); ("state", text state) ] );
       ])
 
 let parse body = try Some (Yojson.Safe.from_string body) with _ -> None
@@ -135,9 +135,11 @@ let submit server code snapshot action k =
   in
   attempt 5 snapshot
 
-let join server code player k =
+let join server code ~rename player k =
   load server code (function
     | Error failure -> k (Failed failure)
+    | Ok snapshot when List.mem player snapshot.room.crew -> k (Saved snapshot)
     | Ok snapshot when Game.seat_of snapshot.room player.Game.id <> None ->
-        k (Saved snapshot)
+        if rename then submit server code snapshot (Game.Rename player) k
+        else k (Saved snapshot)
     | Ok snapshot -> submit server code snapshot (Game.Join player) k)

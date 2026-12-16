@@ -85,6 +85,21 @@ let three_players ?(place = Game.Space Train) ?(task = "") seed =
   World.settle world clients;
   (world, clients)
 
+(** Two people, with Ghost sitting after the second. *)
+let two_players ?(place = Game.Space Train) ?(task = "") seed =
+  let world = World.create seed in
+  let a, code = start world in
+  let b = join world "Bo" code in
+  let clients = [ a; b ] in
+  World.settle world clients;
+  press a (Text.ghost_seat "Bo");
+  World.settle world clients;
+  set_place a place;
+  set_task a task;
+  press a "🃏 Deal Cards & Start Round";
+  World.settle world clients;
+  (world, clients)
+
 let same_everywhere clients =
   match List.map room clients with
   | first :: rest ->
@@ -108,6 +123,9 @@ let try_to_act rng client =
   || pick
        (Page.buttons_starting page Text.vote_yes
        @ Page.buttons_starting page Text.vote_no)
+  || pick
+       (Page.buttons_starting page Text.ghost_yes
+       @ Page.buttons_starting page Text.ghost_no)
   || pick (Page.buttons_starting page (Text.give_to ""))
   || pick (Page.options page)
   || pick (Page.unselected_cards page)

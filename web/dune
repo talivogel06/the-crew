@@ -6,11 +6,17 @@
  (modes js)
  (libraries app sync vdom))
 
-(copy_files static/*)
+(copy_files static/*.css)
 
-; Build the script on a plain "dune build".
+; Browsers keep old copies of files, and a normal refresh only checks the page
+; itself. So the page asks for "main.bc.js?v=...", with a number that changes
+; whenever the file does.
+
 (rule
- (alias all)
- (deps main.bc.js)
+ (targets index.html)
+ (deps static/index.html main.bc.js styles.css)
  (action
-  (progn)))
+  (with-stdout-to
+   index.html
+   (system
+    "v() { cksum < $1 | cut -d' ' -f1; }; sed -e \"s/main\\.bc\\.js/&?v=$(v main.bc.js)/\" -e \"s/styles\\.css/&?v=$(v styles.css)/\" static/index.html"))))

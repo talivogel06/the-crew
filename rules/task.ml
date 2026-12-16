@@ -3,7 +3,16 @@ type assignment =
   | Volunteer of { guide_allowed : bool }
   | Before_dealing of { players : int; cards : int }
 
-type role = Guide | Left_of_guide | Right_of_guide | Taker
+type role =
+  | Guide
+  | Left_of_guide
+  | Right_of_guide
+  | Taker
+  | First_of_pair
+  | Second_of_pair
+  | Helper
+
+type with_ghost = Same | Guide_takes_it | Guide_and_scout_take_it
 type ask = Number of int * int | Color | Unused_color | Neighbor | Own_card
 type question = { who : role; ask : ask; secret : bool }
 
@@ -18,6 +27,7 @@ type talkers = Anyone | Only_guide | All_but_guide | All_but_taker
 
 type record = {
   guide : Seat.t;
+  ghost : Seat.t option;
   takers : Seat.t list;
   noted : (Seat.t * Card.t) list;
   target : int option;
@@ -41,6 +51,8 @@ type t = {
   random : bool;
   difficulty : difficulty;
   text : string;
+  with_ghost : with_ghost;
+  text_with_ghost : string;
   assignment : assignment;
   questions : question list;
   highest_token : int option;
@@ -50,7 +62,25 @@ type t = {
   judge : record -> verdict;
 }
 
-let seat_of_role ~guide ~takers = function
+let scout ~guide ~ghost =
+  Option.map
+    (fun ghost ->
+      if Seat.equal (Seat.left guide) ghost then Seat.right guide
+      else Seat.left guide)
+    ghost
+
+let pair ~guide ~ghost =
+  match scout ~guide ~ghost with
+  | None -> (Seat.left guide, Seat.right guide)
+  | Some scout -> (guide, scout)
+
+let helper ~guide ~ghost =
+  Option.value (scout ~guide ~ghost) ~default:(Seat.left guide)
+
+let seat_of_role ~guide ~ghost ~takers = function
+  | First_of_pair -> fst (pair ~guide ~ghost)
+  | Second_of_pair -> snd (pair ~guide ~ghost)
+  | Helper -> helper ~guide ~ghost
   | Guide -> guide
   | Left_of_guide -> Seat.left guide
   | Right_of_guide -> Seat.right guide
@@ -104,7 +134,13 @@ let is_over r = List.length r.tricks >= r.total_tricks
 let left r = Seat.left r.guide
 let right r = Seat.right r.guide
 let neighbors r = [ left r; right r ]
-let taker r = seat_of_role ~guide:r.guide ~takers:r.takers Taker
+let taker r =
+  seat_of_role ~guide:r.guide ~ghost:r.ghost ~takers:r.takers Taker
+
+(** The two players that some tasks are about. *)
+let pair_of r =
+  let first, second = pair ~guide:r.guide ~ghost:r.ghost in
+  [ first; second ]
 let won_by seat (trick : Trick.t) = Seat.equal trick.winner seat
 let tricks_of r seat = List.filter (won_by seat) r.tricks
 let tricks_won r seat = List.length (tricks_of r seat)
@@ -186,7 +222,7 @@ let balanced test =
 (** These players may not win any card of the named color. *)
 let avoid_color r =
   let won seat = List.exists (fun c -> count_won r seat (is c) > 0) (named_colors r) in
-  if List.exists won (neighbors r) then Bad
+  if List.exists won (pair_of r) then Bad
   else if is_over r then Good
   else Going
 
@@ -264,12 +300,15 @@ let individual = Volunteer { guide_allowed = true }
 
 let card ?(random = false) ?(assignment = Everyone) ?(questions = [])
     ?highest_token ?(talkers = Anyone) ?(redeal = false)
-    ?(removes_card = false) number (difficulty, judge) text =
+    ?(removes_card = false) ?(with_ghost = Same) ?text_with_ghost number
+    (difficulty, judge) text =
   {
     number;
     random;
     difficulty;
     text;
+    with_ghost;
+    text_with_ghost = Option.value text_with_ghost ~default:text;
     assignment;
     questions;
     highest_token;
@@ -458,6 +497,10 @@ let all =
       "Everyone secretly notes how many pink cards they will win. +1 for each \
        correct prediction.";
     card 32 ~assignment:individual ~talkers:All_but_taker
+      ~with_ghost:Guide_takes_it
+      ~text_with_ghost:
+        "The guide secretly notes how many yellow cards they will win, and \
+         must win exactly that many. The guide may not communicate."
       ~questions:[ ask ~secret:true Taker (Number (1, 8)) ]
       (standard 3
          (exactly (fun r ->
@@ -492,7 +535,10 @@ let all =
             (fun r -> tricks_won r (taker r) = 3)))
       "Win exactly 3 tricks, without opening any of them.";
     card 37
-      ~questions:[ ask Left_of_guide Color; ask Right_of_guide cards_range ]
+      ~questions:[ ask First_of_pair Color; ask Second_of_pair cards_range ]
+      ~text_with_ghost:
+        "The guide names a color, then the scout names a number. Both must win \
+         exactly that many cards of that color."
       (standard 3
          (exactly (fun r ->
               List.concat_map
@@ -500,7 +546,7 @@ let all =
                   List.map2
                     (fun color n -> (count_won r seat (is color), n))
                     (named_colors r) (numbers r))
-                (neighbors r))))
+                (pair_of r))))
       "The player to the guide's left names a color, then the player to the \
        right names a number. Both must win exactly that many cards of that \
        color.";
@@ -555,6 +601,8 @@ let all =
       "The second card of a trick may not be a helicopter.";
     card 48
       ~assignment:(Before_dealing { players = 1; cards = 1 })
+      ~with_ghost:Guide_takes_it
+      ~text_with_ghost:"The guide has secretly drawn a color card. They must win it."
       (standard 2 (must_win (fun r -> r.noted)))
       "One player, chosen before dealing, secretly draws a color card. They \
        must win it.";
@@ -583,6 +631,8 @@ let all =
       "Helicopter 2 must win at least 1 pink card.";
     card 53
       ~assignment:(Before_dealing { players = 1; cards = 2 })
+      ~with_ghost:Guide_takes_it
+      ~text_with_ghost:"The guide has secretly drawn two color cards. They must win both."
       (standard 3 (must_win (fun r -> r.noted)))
       "One player, chosen before dealing, secretly draws two color cards. They \
        must win both.";
@@ -665,6 +715,10 @@ let all =
       "Win at least 1 trick with each color.";
     card 69
       ~assignment:(Before_dealing { players = 2; cards = 1 })
+      ~with_ghost:Guide_and_scout_take_it
+      ~text_with_ghost:
+        "The guide and the scout have each secretly drawn a color card. Each \
+         must win their own."
       (standard 3 (must_win (fun r -> r.noted)))
       "Two players, chosen before dealing, each secretly draw a color card. \
        Each must win their own.";
@@ -672,7 +726,10 @@ let all =
       (special 0 (per_player (fun r s -> tricks_won r s mod 2 = 1)))
       "+1 for each crew member who wins an odd number of tricks.";
     card 71
-      ~questions:[ ask Left_of_guide Color ]
+      ~questions:[ ask First_of_pair Color ]
+      ~text_with_ghost:
+        "The guide names a color. Neither the guide nor the scout may win a \
+         card of it."
       (standard 4 avoid_color)
       "The player to the guide's left names a color. Neither they nor the \
        player to the guide's right may win a card of it.";
@@ -781,15 +838,22 @@ let all =
       (special (-7) (per_trick (won_with is_even)))
       "+1 for each trick won with an even card.";
     card 91
-      ~questions:[ ask Left_of_guide Color ]
+      ~questions:[ ask First_of_pair Color ]
+      ~text_with_ghost:
+        "The guide and the scout agree on a color. Neither of them may win a \
+         card of it."
       (standard 3 avoid_color)
       "The players to the guide's left and right agree on a color. Neither of \
        them may win a card of it.";
     card 92
-      ~questions:[ ask Left_of_guide Own_card ]
+      ~questions:[ ask Helper Own_card ]
+      ~text_with_ghost:
+        "The scout lays one of their cards face up. Its number is how many \
+         tricks the scout and the guide must win together."
       (standard 2
          (exactly (fun r ->
-              let together = tricks_won r r.guide + tricks_won r (left r) in
+              let helper = helper ~guide:r.guide ~ghost:r.ghost in
+              let together = tricks_won r r.guide + tricks_won r helper in
               List.filter_map
                 (function
                   | Card_is c -> Some (together, value c)

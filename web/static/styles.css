@@ -620,3 +620,25 @@ label > select {
 .chip.green { background: #047857; }
 .chip.yellow { background: #a16207; }
 .chip.heli { background: #475569; }
+
+.house-rule {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 10px;
+  margin: 12px 0;
+}
+
+/* Ghost's cards, with the face-down ones showing underneath */
+.piles {
+  display: flex;
+  flex-wrap: wrap;
+  justify-content: center;
+  gap: 14px 12px;
+  margin: 20px 0 14px;
+}
+
+.pile.covering {
+  border-radius: 12px;
+  box-shadow: 0 9px 0 -1px #7c2d12, 0 10px 0 0 rgba(255, 255, 255, 0.55);
+}

@@ -103,7 +103,7 @@ let%expect_test "someone takes the last token while the menu is open" =
   World.settle world clients;
   show clients;
   [%expect {|
-    Ann | table: -        | told: Blue 1 ▼ LOW, Blue 9 ▲ HIGH, Pink 1 ▼ LOW | tokens: 0 | All 3 shared communication tokens have been used this round.
+    Ann | table: -        | told: Blue 1 ▼ LOW, Blue 9 ▲ HIGH, Pink 1 ▼ LOW | tokens: 0 | All the communication tokens have been used this round.
     Bo  | table: -        | told: Blue 1 ▼ LOW, Blue 9 ▲ HIGH, Pink 1 ▼ LOW | tokens: 0
     Cy  | table: -        | told: Blue 1 ▼ LOW, Blue 9 ▲ HIGH, Pink 1 ▼ LOW | tokens: 0
     |}]
@@ -121,5 +121,5 @@ let%expect_test "two players take the last token at the same moment" =
   [%expect {|
     Ann | table: -        | told: Blue 1 ▼ LOW, Blue 9 ▲ HIGH, Pink 2 ▼ LOW | tokens: 0
     Bo  | table: -        | told: Blue 1 ▼ LOW, Blue 9 ▲ HIGH, Pink 2 ▼ LOW | tokens: 0
-    Cy  | table: -        | told: Blue 1 ▼ LOW, Blue 9 ▲ HIGH, Pink 2 ▼ LOW | tokens: 0 | All 3 shared communication tokens have been used this round.
+    Cy  | table: -        | told: Blue 1 ▼ LOW, Blue 9 ▲ HIGH, Pink 2 ▼ LOW | tokens: 0 | All the communication tokens have been used this round.
     |}]

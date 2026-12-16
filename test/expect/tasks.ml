@@ -40,7 +40,7 @@ let tricks round =
 
 (** Judge task [number] on this round. [left] is how many tricks are still to
     be played. *)
-let judge ?(taker = ann) ?(answers = []) ?(noted = []) ?target ?hidden ?guess
+let judge ?ghost ?(taker = ann) ?(answers = []) ?(noted = []) ?target ?hidden ?guess
     ?(left = 0) number round =
   let task = Option.get (Task.find number) in
   let tricks = tricks round in
@@ -49,6 +49,7 @@ let judge ?(taker = ann) ?(answers = []) ?(noted = []) ?target ?hidden ?guess
     task.judge
       {
         guide = ann;
+        ghost;
         takers = [ taker ];
         noted;
         target;
@@ -553,4 +554,25 @@ let%expect_test "86 to 104" =
     103  P9 P1 P2 (Ann) failed
     104  P1 H3 P3 (Bo) SUCCESS, 4
     104  H1 P1 P3 (Ann) failed
+    |}]
+
+(* The tasks that change when Bo is Ghost, which makes Cy the scout. *)
+let%expect_test "with Ghost" =
+  let judge = judge ~ghost:bo in
+  let sure = [ color Pink; number 2 ] in
+  judge 37 ~answers:sure "P9 B1 P1 / B2 B3 B9 / P8 P2 G1";
+  judge 37 ~answers:sure "P9 B1 P1 / G2 G9 P2 / P3 P4 P8";
+  judge 71 ~answers:[ color Pink ] "P1 P9 P2 / B1 G1 B2";
+  judge 71 ~answers:[ color Pink ] ~left:3 "P1 P2 P9";
+  judge 91 ~answers:[ color Blue ] ~left:3 "B9 B1 B2";
+  judge 92 ~answers:[ Card_is (card "P2") ] "P9 P1 P2 / B1 B2 B9 / G1 G2 G9";
+  judge 92 ~answers:[ Card_is (card "P2") ] "P9 P1 P2 / B1 B9 B2 / G9 G1 G2";
+  [%expect {|
+    37  P9 B1 P1 / B2 B3 B9 / P8 P2 G1 (Ann, Cy, Cy) SUCCESS, 3
+    37  P9 B1 P1 / G2 G9 P2 / P3 P4 P8 (Ann, Bo, Ann) failed
+    71  P1 P9 P2 / B1 G1 B2 (Bo, Ann) SUCCESS, 4
+    71  P1 P2 P9 (Cy) failed
+    91  B9 B1 B2 (Ann) failed
+    92  P9 P1 P2 / B1 B2 B9 / G1 G2 G9 (Ann, Cy, Bo) SUCCESS, 2
+    92  P9 P1 P2 / B1 B9 B2 / G9 G1 G2 (Ann, Bo, Bo) failed
     |}]

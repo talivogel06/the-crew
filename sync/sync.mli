@@ -41,5 +41,7 @@ val load : server -> string -> ((snapshot, failure) result -> unit) -> unit
 val submit :
   server -> string -> snapshot -> Game.action -> (outcome -> unit) -> unit
 
-val join : server -> string -> Game.player -> (outcome -> unit) -> unit
-(** Join a room, or return to it if this player is already in the crew. *)
+val join :
+  server -> string -> rename:bool -> Game.player -> (outcome -> unit) -> unit
+(** Join a room, or return to it if this player is already in the crew. With
+    [rename], a returning player gets the name given here. *)

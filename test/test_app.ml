@@ -11,15 +11,18 @@ let task_for seed = string_of_int (1 + (seed mod List.length Task.all))
 
 (** Guess the missing card, if there is one. *)
 let guess_if_asked rng client =
-  let round = round client in
-  if Option.is_some round.hidden && Option.is_none round.guess then (
-    ignore (try_to_act rng client);
-    press client "Confirm")
+  let to_guess () =
+    let round = round client in
+    Option.is_some round.hidden && Option.is_none round.guess
+  in
+  while to_guess () do
+    ignore (try_to_act rng client)
+  done
 
 (** Play with every message delayed and reordered at random. *)
-let test_online_round first place () =
+let test_online_round start first place () =
   for seed = first to first + 24 do
-    let world, clients = three_players ~place ~task:(task_for seed) seed in
+    let (world : World.t), clients = start place (task_for seed) seed in
     let steps = ref 0 in
     while not (List.for_all finished clients) do
       incr steps;
@@ -47,7 +50,7 @@ let test_online_round first place () =
 let test_local_round first place () =
   let world = World.create 1 in
   let client = World.client world "a" in
-  press client "Local Pass & Play";
+  press client "Test Alone";
   for seed = first to first + 24 do
     set_place client place;
     set_task client (task_for seed);
@@ -169,13 +172,43 @@ let test_return () =
   Alcotest.(check bool) "same hand" true (List.equal Card.equal before (hand again));
   Alcotest.(check int) "no extra player" 3 (List.length (room again).crew)
 
+let test_new_name () =
+  let world, clients = three_players 4 in
+  let a = List.hd clients and b = List.nth clients 1 in
+  let code =
+    match (session a).place with Online code -> code | Local -> assert false
+  in
+  let names client = List.map (fun p -> p.Game.name) (room client).crew in
+  let check_names what expected =
+    World.settle world clients;
+    List.iter
+      (fun c -> Alcotest.(check (list string)) what expected (names c))
+      clients
+  in
+  let hand = Seat.get (round a).hands Second in
+  press b "Leave Room";
+  World.send b (Set_name "Bob");
+  press b "Join Room";
+  check_names "everyone sees the new name" [ "Ann"; "Bob"; "Cy" ];
+  Alcotest.(check bool)
+    "same seat and hand" true
+    (State.viewer_seat (session b) = Second
+    && List.equal Card.equal hand (Seat.get (round b).hands Second));
+  (* A refreshed page has forgotten the name, which isn't a new name. *)
+  let again = World.client world "bo" in
+  World.send again (Set_code code);
+  press again "Join Room";
+  World.deliver_all world;
+  Alcotest.(check (list string))
+    "a blank name changes nothing" [ "Ann"; "Bob"; "Cy" ] (names again)
+
 let test_local_then_online () =
   (* In the JavaScript version, both players ended up in the same seat. *)
   let world = World.create 1 in
   let a = World.client world "a" and b = World.client world "b" in
   List.iter
     (fun c ->
-      press c "Local Pass & Play";
+      press c "Test Alone";
       press c "Leave Room")
     [ a; b ];
   press a "Create Online Room";
@@ -272,17 +305,83 @@ let test_missing_card () =
 (** Two edits made before the page has been redrawn both count. *)
 let test_quick_edits () =
   let client = World.client (World.create 1) "a" in
-  press client "Local Pass & Play";
+  press client "Test Alone";
   let page = World.page client in
   let pick = List.hd (Page.buttons_starting page "🛵") in
   let typed = Page.typing page "41" in
   World.send client pick;
   World.send client typed;
-  let settings = State.settings_of_form (session client).form in
+  let settings = State.settings_of_form ~ghost:false (session client).form in
   Alcotest.(check bool)
     "both are kept" true
     (settings.place = Space Scooter
     && settings.task = Numbered { number = 41; takers = [] })
+
+(** Online, nobody can look at another player's hand. *)
+let test_no_peeking () =
+  List.iter
+    (fun (world, clients) ->
+      List.iter
+        (fun (client : World.client) ->
+          let buttons = Page.buttons_starting (World.page client) "View: " in
+          Alcotest.(check int) "no such buttons" 0 (List.length buttons);
+          let seat = State.viewer_seat (session client) in
+          List.iter
+            (fun (p : Game.player) -> World.send client (View_as p.id))
+            (room client).crew;
+          Alcotest.(check bool)
+            "and no other way" true
+            (State.viewer_seat (session client) = seat))
+        clients;
+      ignore world)
+    [ three_players 1; two_players 1 ]
+
+(** Real players aren't offered the mode that shows every hand. *)
+let test_real_lobby () =
+  let client = World.client (World.create 1) "a" in
+  client.model <- { client.model with testing = false };
+  does_not_see client "Test Alone";
+  World.send client (Play_locally { ghost = false });
+  match client.model.screen with
+  | Lobby _ -> ()
+  | In_room _ -> fail "started a test game"
+
+let test_only_scout_plays_ghost () =
+  for seed = 1 to 10 do
+    let world, clients = two_players seed in
+    let r = round (List.hd clients) in
+    let is_scout c = Some (State.viewer_seat (session c)) = Game.scout r in
+    let scout = List.find is_scout clients in
+    let guide = List.find (fun c -> not (is_scout c)) clients in
+    let turn () = Game.turn (round scout) in
+    while turn () <> Some Third do
+      ignore (play_one world clients)
+    done;
+    sees scout "(YOU CHOOSE)";
+    does_not_see guide "(YOU CHOOSE)";
+    let clickable c = List.length (Page.clickable_cards (World.page c)) in
+    Alcotest.(check int) "the guide can't" 0 (clickable guide);
+    let before = (round scout).hands.third in
+    World.send scout (List.hd (Page.clickable_cards (World.page scout)));
+    World.settle world clients;
+    same_everywhere clients;
+    Alcotest.(check bool)
+      "Ghost has played" true
+      (List.exists
+         (fun card -> not (Card.mem card (round guide).hands.third))
+         before)
+  done
+
+let test_no_reminders () =
+  let world, clients = three_players 11 in
+  let a = List.hd clients in
+  let hand = Seat.get (round a).hands First in
+  let card = List.find (fun c -> Game.positions hand c <> []) hand in
+  let position = List.hd (Game.positions hand card) in
+  World.send a (Act (Communicate { seat = First; card; position; seed = 1 }));
+  World.settle world clients;
+  List.iter (fun c -> does_not_see c "REMINDER") clients;
+  sees a (Text.position_marker position)
 
 let test_change_the_result () =
   let world, clients = three_players ~task:"1" 5 in
@@ -322,7 +421,7 @@ let test_names_are_text () =
   let world = World.create 1 in
   let a = World.client world "a" in
   World.send a (Set_name "<b>Ann</b>");
-  press a "Local Pass & Play";
+  press a "Test Alone";
   sees a "<b>Ann</b>"
 
 let test_communicate () =
@@ -366,11 +465,14 @@ let () =
   Alcotest.run "app"
     [
       ("local rounds", each test_local_round);
-      ("online rounds, random delays", each test_online_round);
+      ("online rounds, random delays", each (test_online_round (fun place task -> three_players ~place ~task)));
+      ( "online rounds with Ghost, random delays",
+        each (test_online_round (fun place task -> two_players ~place ~task)) );
       ( "at the same time",
         [
           case "choosing" test_simultaneous_choices;
           case "joining" test_simultaneous_joins;
+          case "a new name" test_new_name;
         ] );
       ( "trouble",
         [
@@ -390,6 +492,10 @@ let () =
           case "missing card" test_missing_card;
           case "changing the result" test_change_the_result;
           case "quick edits" test_quick_edits;
+          case "no peeking" test_no_peeking;
+          case "real lobby" test_real_lobby;
+          case "only the scout plays for Ghost" test_only_scout_plays_ghost;
+          case "no reminder banners" test_no_reminders;
           case "names are plain text" test_names_are_text;
           case "communicating" test_communicate;
           case "paragliding is silent" test_paragliding_is_silent;

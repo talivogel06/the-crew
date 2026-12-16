@@ -2,7 +2,7 @@
 
 open Rules
 
-let title = "🧭 The Crew: Journey to the Ends of the Earth"
+let title = "The Crew: Journey to the Ends of the Earth"
 let subtitle = "3-Player Cooperative Trick-Taking"
 
 (* Cards *)
@@ -21,20 +21,7 @@ let suit_symbol : Card.suit -> string = function
   | Yellow -> "✖"
   | Helicopter -> "🚁"
 
-let card_picture (card : Card.t) =
-  match Card.symbol card with
-  | Some Scooter -> "🛵"
-  | Some Skis -> "🎿"
-  | Some Bicycle -> "🚲"
-  | Some Machete -> "🗡️"
-  | None -> suit_symbol card.suit
-
 let card (card : Card.t) = Printf.sprintf "%s %d" (suit card.suit) card.value
-
-let position_marker : Game.position -> string = function
-  | Top -> "▲ HIGH"
-  | Middle -> "◆ ONLY"
-  | Bottom -> "▼ LOW"
 
 let position_button : Game.position -> string = function
   | Top -> "▲ Top (Highest)"
@@ -221,18 +208,33 @@ let answer name : Task.answer -> string = function
   | Player_is seat -> name seat
   | Card_is c -> card c
 
-let target n = Printf.sprintf "🤫 The guide must win exactly %d." n
+let target n = Printf.sprintf "The guide must win exactly %d." n
 
 let target_hidden =
-  "🤫 The others know how many you must win. You will find out at the end."
+  "The others know how many you must win. You will find out at the end."
 
 let noted ~name cards =
-  Printf.sprintf "🤫 %s must win %s." name
+  Printf.sprintf "%s must win %s." name
     (String.concat " and " (List.map card cards))
 
 let noted_hidden ~name count =
-  Printf.sprintf "🤫 %s drew %s." name
+  Printf.sprintf "%s drew %s." name
     (if count = 1 then "a secret card" else "two secret cards")
+
+let key thing seat = Printf.sprintf "%s %d" thing (Seat.index seat)
+
+(* Playing a card *)
+
+let lead = "You lead. Play any card."
+let in_words : Card.suit -> string = function
+  | Helicopter -> "helicopters"
+  | (Pink | Blue | Green | Yellow) as color ->
+      String.lowercase_ascii (suit color)
+
+let follow suit = Printf.sprintf "Follow %s." (in_words suit)
+
+let cannot_follow suit =
+  Printf.sprintf "You have no %s, so play anything." (in_words suit)
 
 let points_so_far n = Printf.sprintf "So far: %s" (signed n)
 
@@ -250,6 +252,12 @@ let verdict : Task.verdict option -> string = function
   | None -> "Did you do it? The app can't judge a task that was typed in."
 
 let verdict_note = "This is only a suggestion. You have the last word."
+
+let keep_playing_note =
+  "Not settled yet? This closes for everyone, and comes back after the last \
+   trick."
+
+let keep_playing = "Keep Playing"
 let succeeded = "✓ Succeeded"
 let failed = "✗ Failed"
 
@@ -260,7 +268,7 @@ let past_round ({ place; task = t; spaces = n } : Game.past_round) =
 
 (* Playing with Ghost *)
 
-let for_ghost = "👻 For Ghost"
+let for_ghost = "For Ghost"
 
 let ghost_offer =
   "Only two of you? Ghost can be your third crew member. Whoever isn't the \
@@ -282,12 +290,16 @@ let take_backs_rule =
    back and communicate it instead, until someone else acts. The button appears \
    at the top of your hand."
 
+let take_backs_on =
+  "After playing a card, you may take it back and communicate it instead, \
+   until someone else acts."
+
 let take_back card_ position =
-  Printf.sprintf "↩️ Take back %s and communicate it: %s" (card card_)
+  Printf.sprintf "Take back %s and communicate it: %s" (card card_)
     (position_meaning position)
 
 let no_take_back card_ why =
-  Printf.sprintf "↩️ You can't take back %s. %s" (card card_)
+  Printf.sprintf "You can't take back %s. %s" (card card_)
     why
 
 let event name : Game.event -> string = function
@@ -307,7 +319,7 @@ let event name : Game.event -> string = function
         "⛈️ %s tried to communicate, but the token landed on red." (name seat)
 
 let round_complete tricks =
-  Printf.sprintf "🏁 Round complete! All %d tricks played." tricks
+  Printf.sprintf "Round complete! All %d tricks played." tricks
 
 (* Problems *)
 

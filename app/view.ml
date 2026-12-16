@@ -59,6 +59,9 @@ let alert message = banner "alert" message
 
 (* Cards *)
 
+(** For screen readers, where the page uses a drawing. *)
+let unseen s = txt_span ~a:[ class_ "unseen" ] s
+
 let card ?on ?(dim = false) ?(selected = false) ?tag ?position (c : Card.t) =
   let suit_class =
     match c.suit with
@@ -76,27 +79,32 @@ let card ?on ?(dim = false) ?(selected = false) ?tag ?position (c : Card.t) =
   in
   let click = match on with Some msg -> [ onclick (fun _ -> msg) ] | None -> [] in
   let optional f = function Some x -> f x | None -> empty in
-  let corner where a b =
-    div ~a:[ class_ ("card-corner-" ^ where) ] [ txt_span a; txt_span b ]
+  let symbol (symbol : Card.symbol) =
+    let picture =
+      match symbol with
+      | Scooter -> "scooter"
+      | Skis -> "skis"
+      | Bicycle -> "bicycle"
+      | Machete -> "machete"
+    in
+    div ~a:[ class_ ("card-symbol " ^ picture) ] []
   in
-  let number = string_of_int c.value in
+  let token (p : Game.position) =
+    let where =
+      match p with Top -> "top" | Middle -> "middle" | Bottom -> "bottom"
+    in
+    elt "span"
+      ~a:[ class_ ("card-token " ^ where); attr "title" (Text.position_meaning p) ]
+      [ unseen (Text.position_meaning p) ]
+  in
   div
     ~key:(Text.card c)
     ~a:(class_ (String.concat " " classes) :: attr "title" (Text.card c) :: click)
     [
-      optional (txt_span ~a:[ class_ "card-reminder-pill" ]) tag;
-      optional
-        (fun (p : Game.position) ->
-          let where =
-            match p with Top -> "top" | Middle -> "middle" | Bottom -> "bottom"
-          in
-          txt_span
-            ~a:[ class_ ("sonar-marker " ^ where) ]
-            (Text.position_marker p))
-        position;
-      corner "top" number (Text.suit_symbol c.suit);
-      div ~a:[ class_ "card-watermark" ] [ text (Text.card_picture c) ];
-      corner "bottom" (Text.suit c.suit) number;
+      txt_span ~a:[ class_ "card-number" ] (string_of_int c.value);
+      optional symbol (Card.symbol c);
+      optional (txt_span ~a:[ class_ "card-tag" ]) tag;
+      optional token position;
     ]
 
 let card_grid cards = div ~a:[ class_ "modal-card-grid" ] cards
@@ -142,7 +150,7 @@ let lobby model ~busy =
                        style "textTransform" "uppercase";
                      ]
                    (fun s -> Set_code s));
-              row [ button ~enabled "emerald" "Join Room" Join_room ];
+              row [ button ~enabled "primary" "Join Room" Join_room ];
             ];
         ];
     ]
@@ -398,59 +406,19 @@ let pickable session ~limit cards =
   in
   card_grid (List.map show cards)
 
-let status_bar t =
-  let round = t.round in
-  let open_ modal = Open modal in
-  panel
-    [
-      spread
-        [
-          div
-            [
-              row
-                [
-                  badge
-                    (Text.place_picture t.settings.place
-                    ^ " "
-                    ^ Text.place_name t.settings.place);
-                  badge ~kind:"amber"
-                    (Printf.sprintf "Trick %d / %d" (Game.trick_number round)
-                       (Game.total_tricks round));
-                  cond t.settings.take_backs (fun () ->
-                      badge "↩️ Take-Backs On");
-                  (match t.settings.place with
-                  | Space (Fog _) ->
-                      badge
-                        (Printf.sprintf "Draw Pile: %d cards"
-                           (List.length round.draw_pile))
-                  | Space _ | Special_stage -> empty);
-                ];
-              subtitle (Text.place_rule t.settings.place);
-            ];
-          row
-            [
-              seat_switcher t.session;
-              button ~small:true "ghost" "👁️ Last Trick" (open_ Last_trick);
-              button ~small:true "ghost" "End Round" (open_ End_round);
-            ];
-        ];
-    ]
-
-(** Hidden information comes out once it can't change anything. *)
-let is_revealed t =
-  Game.finished t.round || Game.is_decided t.settings t.round
-
 (** What was settled before the first trick, as far as this player may know. *)
 let task_details t =
   let round = t.round in
-  let revealed = is_revealed t in
+  (* Not as soon as the app thinks the task is decided. It could be wrong, or
+     the crew may want to play on. *)
+  let revealed = Game.finished round in
   let mine seat = List.mem seat (Game.plays_for round t.me) in
   let answer (_, seat, (q : Task.question), given) =
     match given with
     | Some given when mine seat || revealed || not q.secret ->
-        let lock = if q.secret then "🤫 " else "" in
-        Some (lock ^ t.name seat ^ ": " ^ Text.answer t.name given)
-    | Some _ -> Some ("🤫 " ^ t.name seat ^ " has answered in secret.")
+        let hidden = if q.secret && not revealed then " (secret)" else "" in
+        Some (t.name seat ^ ": " ^ Text.answer t.name given ^ hidden)
+    | Some _ -> Some (t.name seat ^ " has answered in secret.")
     | None -> None
   in
   let noted seat =
@@ -478,33 +446,97 @@ let task_details t =
   @ List.filter_map answer (Game.questions t.settings round)
   @ Option.to_list missing
 
-let task_panel t =
-  let takers = String.concat " and " (List.map t.name t.round.takers) in
-  let title, description, badges =
+(** One slim bar, with the rules and everything else a tap away. *)
+let top_bar t =
+  let round = t.round in
+  let takers = String.concat " and " (List.map t.name round.takers) in
+  let number, description, worth =
     match (t.settings.task, Game.task t.settings) with
-    | (Numbered _ as numbered), Some task ->
-        ( Text.task numbered,
-          (if Option.is_some t.round.ghost then task.text_with_ghost
+    | Numbered { number; _ }, Some task ->
+        ( txt_span ~a:[ class_ "task-number" ] (string_of_int number),
+          (if Option.is_some round.ghost then task.text_with_ghost
            else task.text),
-          [ badge ~kind:"amber" (Text.difficulty task.difficulty) ] )
-    | written, _ -> ("Task", Text.task written, [])
+          Some ("Worth " ^ Text.difficulty task.difficulty ^ ".") )
+    | written, _ -> (empty, Text.task written, None)
   in
   let points =
-    match Game.verdict t.settings t.round with
+    match Game.verdict t.settings round with
     | Some (Undecided { points = Some n }) -> badge (Text.points_so_far n)
     | Some (Undecided { points = None } | Succeeded _ | Failed) | None -> empty
   in
-  panel ~kind:"task"
+  let notes =
+    (if takers = "" then [] else [ "Taken on by " ^ takers ^ "." ])
+    @ task_details t
+  in
+  let place = Text.place_name t.settings.place in
+  let line s = div [ text s ] in
+  div
+    ~a:[ class_ "top-bar" ]
     [
-      row
-        (heading 3 ("🎯 " ^ title)
-        :: badges
-        @ [
-            cond (takers <> "") (fun () -> badge ("Taken on by " ^ takers));
-            points;
-          ]);
-      div ~a:[ class_ "objective" ] [ text description ];
-      div (List.map subtitle (task_details t));
+      div ~a:[ class_ "bar-place" ] [ text place ];
+      elt "details"
+        ~a:[ class_ "bar-task" ]
+        [
+          elt "summary"
+            [
+              number;
+              div
+                [
+                  div ~a:[ class_ "objective" ] [ text description ];
+                  cond (notes <> []) (fun () ->
+                      div ~a:[ class_ "notes" ] (List.map line notes));
+                ];
+              points;
+            ];
+          div
+            ~a:[ class_ "bar-more" ]
+            [
+              div [ strong (place ^ ": "); text (Text.place_rule t.settings.place) ];
+              (match worth with
+              | Some worth -> div [ strong "Task: "; text worth ]
+              | None -> empty);
+              cond t.settings.take_backs (fun () ->
+                  div [ strong "Take-backs: "; text Text.take_backs_on ]);
+            ];
+        ];
+      div
+        ~a:[ class_ "bar-trick" ]
+        [
+          div
+            [
+              div
+                ~a:[ class_ "trick-count" ]
+                [
+                  text
+                    (Printf.sprintf "Trick %d of %d" (Game.trick_number round)
+                       (Game.total_tricks round));
+                ];
+              (match t.settings.place with
+              | Space (Fog _) ->
+                  line
+                    (Printf.sprintf "%s to draw"
+                       (Text.count "card" (List.length round.draw_pile)))
+              | Space _ | Special_stage -> empty);
+            ];
+          button ~small:true "quiet" "Last Trick" (Open Last_trick);
+        ];
+      elt "details"
+        ~a:[ class_ "bar-menu" ]
+        [
+          elt "summary" [ text "Menu" ];
+          div
+            ~a:[ class_ "bar-more" ]
+            [
+              (match t.session.place with
+              | Online code ->
+                  div [ text "Room "; txt_span ~a:[ class_ "room-code" ] code ]
+              | Local -> seat_switcher t.session);
+              button ~small:true "ghost" "End Round" (Open End_round);
+              button ~small:true "ghost" "Leave Room" Leave;
+            ];
+        ];
+      (if t.session.connected then empty
+       else badge ~kind:"amber" "Reconnecting...");
     ]
 
 (** Cards written small, for going over a whole round. *)
@@ -543,7 +575,7 @@ let all_tricks t =
       in
       panel
         [
-          heading 3 "📜 Who Won What";
+          heading 3 "Who Won What";
           div (List.map won Seat.all);
           heading 3 "Every Trick";
           div (List.mapi trick (List.rev round.tricks));
@@ -586,7 +618,8 @@ let result_controls t =
         ];
     ]
 
-(** Comes up as soon as the task is decided, even with tricks left. *)
+(** Comes up as soon as the task is decided, even with tricks left, unless the
+    crew would rather wait. *)
 let result_panel t =
   let round = t.round in
   let over = Game.finished round in
@@ -603,7 +636,8 @@ let result_panel t =
     panel ~kind:"special-action"
       [ subtitle Text.guess; pickable t.session ~limit:1 Card.deck; guess ]
   else
-    cond (over || is_revealed t) (fun () ->
+    let decided = Game.is_decided t.settings round && not round.keep_playing in
+    cond (over || decided) (fun () ->
         panel ~kind:"special-action"
           [
             heading 3 (Text.verdict (Game.verdict t.settings round));
@@ -612,60 +646,23 @@ let result_panel t =
                 subtitle (Text.place_rule t.settings.place)
             | Space _ | Special_stage -> empty);
             result_controls t;
+            cond (not over) (fun () ->
+                div
+                  ~a:[ class_ "keep-playing" ]
+                  [
+                    button "ghost" Text.keep_playing (Act Keep_playing)
+                      ~enabled:(Option.is_none t.session.saving);
+                    subtitle Text.keep_playing_note;
+                  ]);
           ])
 
 let removed_cards t =
   cond (t.round.removed <> []) (fun () ->
       panel
         [
-          heading 3 "📦 Cards Returned to the Box";
+          heading 3 "Cards Returned to the Box";
           row (List.map (fun c -> card c) t.round.removed);
         ])
-
-let communications t =
-  let token i =
-    let used = i >= Game.tokens_left t.round in
-    txt_span
-      ~a:[ class_ (if used then "token-dot red" else "token-dot green") ]
-      (if used then "Used" else "Token")
-  in
-  let communicated ({ card = c; position } : Game.communication) =
-    let details =
-      match Game.whereabouts t.round c with
-      | Some (Played_by seat) ->
-          [
-            div
-              [
-                strong (t.name seat);
-                text (Printf.sprintf ": %s (Played)" (Text.card c));
-              ];
-          ]
-      | Some (Held_by seat) ->
-          [
-            card ~position c;
-            div [ strong (t.name seat); subtitle (Text.position_meaning position) ];
-          ]
-      | None -> []
-    in
-    div ~a:[ class_ "seat-card flex-row" ] details
-  in
-  panel
-    [
-      spread
-        [
-          div
-            [
-              heading 3 "📡 Communication Tokens & Communicated Cards";
-              subtitle
-                "Use a green token before a trick starts (never during a \
-                 trick, never on Helicopters).";
-            ];
-          row (List.init (Game.tokens t.round) token);
-        ];
-      (match t.round.communications with
-      | [] -> subtitle "No cards communicated yet this round."
-      | list -> grid 3 (List.map communicated list));
-    ]
 
 let special_action t =
   let session = t.session in
@@ -685,7 +682,7 @@ let special_action t =
     panel ~kind:"special-action"
       (heading 3 about :: subtitle title :: contents)
   in
-  let about = "🎯 Before the First Trick" in
+  let about = "Before the First Trick" in
   let swappable () =
     pickable session ~limit:1
       (Card.remove Card.guide (Seat.get t.round.hands me))
@@ -831,38 +828,56 @@ let dog_sled t =
         ]
   | Space _ | Special_stage -> empty
 
-let guide_mark t seat =
-  if Game.guide t.settings t.round = Some seat then " 🧭 (Guide)"
-  else if Game.scout t.round = Some seat then " 🔭 (Scout)"
-  else ""
-
-let opponents t =
-  let opponent seat =
-    let is_turn = Game.turn t.round = Some seat in
-    let guide = guide_mark t seat in
-    div
-      ~a:[ class_ (if is_turn then "seat-card active-turn" else "seat-card") ]
-      [
-        spread
-          [
-            row
-              [
-                strong (t.name seat ^ guide);
-                cond is_turn (fun () -> badge ~kind:"amber" "Turn");
-              ];
-            subtitle
-              (Printf.sprintf "Cards: %d • Tricks Won: %d"
-                 (List.length (Seat.get t.round.hands seat))
-                 (Game.tricks_won t.round seat));
-          ];
-      ]
+(** Who this is, with the tricks they have won. *)
+let plaque t seat =
+  let round = t.round in
+  let mark picture label =
+    elt "span"
+      ~a:[ class_ ("mark " ^ picture); attr "title" label ]
+      [ unseen (" (" ^ label ^ ")") ]
+  in
+  let piece =
+    if round.ghost = Some seat then "ghost-piece"
+    else Printf.sprintf "meeple seat-%d" (Seat.index seat + 1)
   in
   div
-    ~a:[ class_ "grid-2 opponents" ]
-    (List.map opponent
-       (List.filter
-          (fun s -> t.round.ghost <> Some s)
-          [ Seat.left t.me; Seat.right t.me ]))
+    ~a:[ class_ "plaque" ]
+    [
+      (if Game.guide t.settings round = Some seat then mark "guide" "Guide"
+       else if Game.scout round = Some seat then mark "scout" "Scout"
+       else empty);
+      div ~a:[ class_ ("piece " ^ piece) ] [];
+      div
+        [
+          div ~a:[ class_ "plaque-name" ] [ text (t.name seat) ];
+          div
+            ~a:[ class_ "plaque-tricks" ]
+            [ text (Text.count "trick" (Game.tricks_won round seat)) ];
+        ];
+    ]
+
+let turn_class t seat =
+  if Option.is_none t.session.held_trick && Game.turn t.round = Some seat then
+    " active-turn"
+  else ""
+
+(** Another player, with the cards they have communicated in front of them. *)
+let opponent t side seat =
+  let told ({ card = c; position } : Game.communication) =
+    match Game.whereabouts t.round c with
+    | Some (Held_by holder) when Seat.equal holder seat ->
+        Some (card ~position c)
+    | Some (Held_by _ | Played_by _) | None -> None
+  in
+  div
+    ~key:(Text.key "seat" seat)
+    ~a:[ class_ ("seat " ^ side ^ turn_class t seat) ]
+    [
+      plaque t seat;
+      div
+        ~a:[ class_ "told" ]
+        (List.filter_map told t.round.communications);
+    ]
 
 (** Both players see Ghost's face-up cards. The scout plays them. *)
 let ghost_hand t =
@@ -886,19 +901,19 @@ let ghost_hand t =
           else card ~dim:my_turn c
         in
         div
+          ~key:("pile " ^ Text.card c)
           ~a:[ class_ (if covers round.piles then "pile covering" else "pile") ]
           [ node ]
       in
-      panel
-        ~kind:(if my_turn then "ghost-hand my-turn" else "ghost-hand")
+      div
+        ~a:
+          [
+            class_ ("ghost-hand" ^ turn_class t ghost);
+            attr "title" (Text.ghost_hand ~face_down:(List.length round.piles));
+          ]
         [
-          heading 3
-            (Printf.sprintf "👻 Ghost%s • Tricks Won: %d"
-               (if mine then " (You play these)" else "")
-               (Game.tricks_won round ghost));
-          subtitle (Text.ghost_hand ~face_down:(List.length round.piles));
-          div ~a:[ class_ "piles" ]
-            (List.map show (Seat.get round.hands ghost));
+          plaque t ghost;
+          div ~a:[ class_ "piles" ] (List.map show (Seat.get round.hands ghost));
         ]
 
 (** The card this player has just played, if they may still take it back, or
@@ -920,42 +935,47 @@ let trick_cards t plays =
            [ card c; div ~a:[ class_ "trick-slot-name" ] [ text (t.name seat) ] ])
        plays)
 
+(** Where someone sits, as this player sees it. *)
+let side t seat =
+  if Seat.equal seat t.me then "near"
+  else if Seat.equal seat (Seat.left t.me) then "left"
+  else "right"
+
+(** Cards lie towards whoever played them. A finished trick stays for a moment,
+    and then moves to its winner. *)
 let center_trick t =
-  let show title lead contents =
-    panel [ spread [ heading 3 title; lead ]; contents ]
+  let plays, winner =
+    match t.session.held_trick with
+    | Some trick -> (trick.plays, Some trick.winner)
+    | None -> (t.round.table, None)
   in
-  let waiting message =
-    div ~a:[ class_ "trick-arena" ] [ subtitle message ]
+  let show ({ seat; card = c } : Game.play) =
+    let won = if winner = Some seat then " won" else "" in
+    div
+      ~key:("played " ^ Text.card c)
+      ~a:[ class_ ("played from-" ^ side t seat ^ won) ]
+      [ card c; unseen (t.name seat) ]
   in
-  match (t.session.held_trick, Game.turn t.round) with
-  | Some trick, _ ->
-      show (t.name trick.winner ^ " wins the trick!") empty
-        (trick_cards t trick.plays)
-  | None, None when Game.finished t.round ->
-      show "Round Complete" empty (waiting "All tricks have been played.")
-  | None, None ->
-      show "Center Trick" empty (waiting "Waiting for the special action...")
-  | None, Some turn ->
-      let yours =
-        if Seat.equal turn t.me then " (YOUR TURN)"
-        else if List.mem turn (Game.plays_for t.round t.me) then
-          " (YOU CHOOSE)"
-        else ""
-      in
-      let title = "Turn: " ^ t.name turn ^ yours in
-      (match t.round.table with
-      | [] ->
-          show title
-            (badge "Any Suit May Lead")
-            (waiting
-               (Printf.sprintf "Waiting for %s to lead a card..." (t.name turn)))
-      | lead :: _ as plays ->
-          let suit = lead.card.suit in
-          show title
-            (badge
-               (Printf.sprintf "Must Follow: %s %s" (Text.suit_symbol suit)
-                  (Text.suit suit)))
-            (trick_cards t plays))
+  let taken = match winner with Some w -> " to-" ^ side t w | None -> "" in
+  div ~a:[ class_ ("trick" ^ taken) ] (List.map show plays)
+
+let table t =
+  let seat side seat =
+    if t.round.ghost = Some seat then div ~a:[ class_ ("seat " ^ side) ] []
+    else opponent t side seat
+  in
+  div
+    ~a:
+      [
+        class_
+          (if Option.is_some t.round.ghost then "table with-ghost" else "table");
+      ]
+    [
+      ghost_hand t;
+      seat "left" (Seat.left t.me);
+      center_trick t;
+      seat "right" (Seat.right t.me);
+    ]
 
 let communicated_position t c =
   List.find_opt
@@ -963,19 +983,57 @@ let communicated_position t c =
     t.round.communications
   |> Option.map (fun (x : Game.communication) -> x.position)
 
+(** What is going on, and what this player should do about it. *)
+let prompt t =
+  let round = t.round in
+  let follow seat =
+    match round.table with
+    | [] -> Text.lead
+    | { card = lead; _ } :: _ ->
+        let has_suit (c : Card.t) = Card.equal_suit c.suit lead.suit in
+        if List.exists has_suit (Seat.get round.hands seat) then
+          Text.follow lead.suit
+        else Text.cannot_follow lead.suit
+  in
+  let mine seat = List.mem seat (Game.plays_for round t.me) in
+  match (t.session.held_trick, Game.turn round) with
+  | Some trick, _ when Seat.equal trick.winner t.me -> ("You win the trick", "")
+  | Some trick, _ -> (t.name trick.winner ^ " wins the trick", "")
+  | None, None when Game.finished round -> ("Round complete", "")
+  | None, None ->
+      let waiting = Game.waiting_for t.settings round in
+      if List.exists mine waiting then ("You have a choice to make", "It's above your cards.")
+      else (Text.waiting_for (List.map t.name waiting), "")
+  | None, Some turn when Seat.equal turn t.me -> ("Your turn", follow turn)
+  | None, Some turn when mine turn ->
+      ("Play a card for " ^ t.name turn, follow turn)
+  | None, Some turn -> (t.name turn ^ "'s turn", "")
+
+let tokens t =
+  let left = Game.tokens_left t.round in
+  let token i =
+    div ~a:[ class_ (if i < left then "token" else "token used") ] []
+  in
+  let label = Text.count "communication token" left ^ " left" in
+  div
+    ~a:[ class_ "tokens"; attr "title" label ]
+    (unseen label :: List.init (Game.tokens t.round) token)
+
 let my_hand t =
   let round = t.round in
   let ready =
     Option.is_none t.session.held_trick && Option.is_none t.session.saving
   in
   let my_turn = ready && Game.turn round = Some t.me in
+  let acting =
+    match Game.turn round with
+    | Some turn -> ready && List.mem turn (Game.plays_for round t.me)
+    | None -> false
+  in
   let legal = if ready then Game.legal_plays round t.me else [] in
   let play ?tag c =
     let position = communicated_position t c in
-    let tag =
-      if Game.face_up round = Some c then Some "FACE UP"
-      else tag
-    in
+    let tag = if Game.face_up round = Some c then Some "Face up" else tag in
     if Card.mem c legal then
       card ?tag ?position ~on:(Act (Play { seat = t.me; card = c })) c
     else card ?tag ?position ~dim:my_turn c
@@ -986,40 +1044,46 @@ let my_hand t =
   in
   let can_communicate = Game.may_communicate t.settings round t.me in
   let take_back = take_back t in
-  let guide = guide_mark t t.me in
-  panel
-    ~kind:(if my_turn then "my-turn" else "")
+  let title, hint = prompt t in
+  let note =
+    match (take_back, can_communicate) with
+    | Some (c, Error why), _ -> Text.no_take_back c (Text.error why)
+    | _, Error
+        (( Holding_bicycle | No_communication_here | Task_forbids_communication )
+         as why) ->
+        Text.error why
+    | _, (Ok () | Error _) -> ""
+  in
+  let line s = cond (s <> "") (fun () -> div ~a:[ class_ "hint" ] [ text s ]) in
+  let hand = Seat.get round.hands t.me in
+  (* On a phone, a big hand is shown in two rows. *)
+  let size = List.length hand in
+  let first, second = Random_order.take ((size + 1) / 2) hand in
+  let slot c = div ~key:(Text.card c) ~a:[ class_ "slot" ] [ play c ] in
+  let half cards = div ~a:[ class_ "half" ] (List.map slot cards) in
+  div
+    ~a:[ class_ (if acting then "tray my-turn" else "tray") ]
     [
-      spread
+      div
+        ~a:[ class_ "tray-top" ]
         [
+          plaque t t.me;
           div
+            ~a:[ class_ "prompt" ]
+            [ div ~a:[ class_ "prompt-title" ] [ text title ]; line hint; line note ];
+          (match take_back with
+          | Some (c, Ok position) ->
+              button "primary" (Text.take_back c position)
+                (Act_randomly
+                   (fun seed -> Take_back { seat = t.me; position; seed }))
+          | Some (_, Error _) | None -> empty);
+          div
+            ~a:[ class_ "communicate" ]
             [
-              heading 3
-                (Printf.sprintf "%s's Hand%s • Tricks Won: %d" (t.name t.me)
-                   guide
-                   (Game.tricks_won round t.me));
-              subtitle
-                (match (take_back, can_communicate) with
-                | Some (c, Error why), _ -> Text.no_take_back c (Text.error why)
-                | _, Error
-                    (( Holding_bicycle | No_communication_here
-                     | Task_forbids_communication ) as why) ->
-                    Text.error why
-                | _, (Ok () | Error _) ->
-                    "Click a highlighted card to play it, or communicate \
-                     before a trick begins.");
-            ];
-          row
-            [
-              (match take_back with
-              | Some (c, Ok position) ->
-                  button "amber" (Text.take_back c position)
-                    (Act_randomly
-                       (fun seed -> Take_back { seat = t.me; position; seed }))
-              | Some (_, Error _) | None -> empty);
-              button ~small:true "emerald" "📡 Communicate Card"
+              button "paper" "Communicate"
                 ~enabled:(Result.is_ok can_communicate)
                 (Open (Communicate None));
+              tokens t;
             ];
         ];
       (match Seat.get round.reserves t.me with
@@ -1028,17 +1092,14 @@ let my_hand t =
           div
             ~a:[ class_ "reserve" ]
             [
-              subtitle "🪂 Paragliding Reserve (Played on Final Trick):";
-              row
-                [
-                  play ~tag:"RESERVE" reserve;
-                  button ~small:true "ghost" "Change" ~enabled:between
-                    (Open Change_reserve);
-                ];
+              play reserve;
+              div [ text "Saved for the final trick" ];
+              button ~small:true "paper" "Change" ~enabled:between
+                (Open Change_reserve);
             ]);
       div
-        ~a:[ class_ "hand-fan" ]
-        (List.map (fun c -> play c) (Seat.get round.hands t.me));
+        ~a:[ class_ (if size > 7 then "hand-fan many" else "hand-fan") ]
+        [ half first; half second ];
     ]
 
 (* Modals *)
@@ -1073,12 +1134,12 @@ let modal model t =
             c
       in
       let say c position =
-        button ~small:true "emerald"
+        button ~small:true "primary"
           (Text.position_button position)
           (Act_randomly
              (fun seed -> Communicate { seat = t.me; card = c; position; seed }))
       in
-      window "📡 Communicate a Color Card"
+      window "Communicate a Card"
         [
           subtitle
             "Choose one color card (never a Helicopter). It must be your \
@@ -1113,7 +1174,7 @@ let modal model t =
             ];
         ]
   | Some Last_trick ->
-      window "👁️ Last Won Trick"
+      window "Last Trick"
         [
           subtitle "Only the most recently completed trick may be inspected.";
           (match t.round.tricks with
@@ -1141,29 +1202,33 @@ let game model session round =
       name = Game.name room;
     }
   in
-  fragment
+  let over = Game.finished round && Option.is_none session.held_trick in
+  div
+    ~a:[ class_ (if over then "game over" else "game") ]
     [
-      cond (Option.is_none session.modal) (fun () -> error_banner model);
-      (match round.event with
-      | Some event -> alert (Text.event t.name event)
-      | None -> empty);
-      (match Game.machete_trick room.settings round with
-      | Some trick -> alert (Text.machetes_failed trick)
-      | None -> empty);
-      cond (Game.finished round) (fun () ->
-          alert (Text.round_complete (Game.total_tricks round)));
-      status_bar t;
-      result_panel t;
-      task_panel t;
-      removed_cards t;
-      communications t;
-      special_action t;
-      dog_sled t;
-      opponents t;
-      center_trick t;
-      ghost_hand t;
-      my_hand t;
-      all_tricks t;
+      top_bar t;
+      div
+        ~a:[ class_ "news" ]
+        [
+          cond (Option.is_none session.modal) (fun () -> error_banner model);
+          (match round.event with
+          | Some event -> alert (Text.event t.name event)
+          | None -> empty);
+          (match Game.machete_trick room.settings round with
+          | Some trick when not round.keep_playing ->
+              alert (Text.machetes_failed trick)
+          | Some _ | None -> empty);
+          cond (Game.finished round) (fun () ->
+              alert (Text.round_complete (Game.total_tricks round)));
+          special_action t;
+          dog_sled t;
+          result_panel t;
+          all_tricks t;
+          removed_cards t;
+        ];
+      cond (not over) (fun () -> table t);
+      (* Someone may have a card left over. *)
+      cond ((not over) || Seat.get round.hands t.me <> []) (fun () -> my_hand t);
       modal model t;
     ]
 
@@ -1192,15 +1257,14 @@ let header model =
     ]
 
 let view model =
+  let page contents = div ~a:[ class_ "container" ] (header model :: contents) in
   div
-    ~a:[ class_ "container" ]
     [
-      header model;
       (match model.screen with
-      | Lobby { busy } -> lobby model ~busy
+      | Lobby { busy } -> page [ lobby model ~busy ]
       | In_room session -> (
           match (room session).round with
-          | None -> fragment [ error_banner model; setup session ]
+          | None -> page [ error_banner model; setup session ]
           | Some round -> game model session round));
     ]
 

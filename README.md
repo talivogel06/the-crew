@@ -56,5 +56,5 @@ the project's ID into the address in `web/static/index.html`.
 dune build --profile release
 ```
 
-The website is these three files in `_build/default/web`: `index.html`,
-`styles.css` and `main.bc.js`.
+The website is these files in `_build/default/web`: `index.html`,
+`styles.css`, `main.bc.js` and the drawings (`*.svg`).

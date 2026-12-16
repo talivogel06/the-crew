@@ -79,6 +79,7 @@ type round = {
   hidden : Card.t option;
   guess : Card.t option;
   event : event option;
+  keep_playing : bool; [@default false]
   undo : round option;
 }
 [@@deriving eq, show { with_path = false }, yojson]
@@ -100,6 +101,7 @@ type action =
   | Remove_ghost
   | Deal of { settings : settings; seed : int }
   | End_round
+  | Keep_playing
   | Play of { seat : Seat.t; card : Card.t }
   | Communicate of {
       seat : Seat.t;
@@ -635,6 +637,7 @@ let rec deal ?ghost settings seed =
       hidden;
       guess = None;
       event = None;
+      keep_playing = false;
       undo = None;
     }
 
@@ -1174,6 +1177,11 @@ let apply room action =
     | End_round ->
         (* Fine to repeat, since several people may click "Throw Away". *)
         Ok { room with round = None }
+    | Keep_playing ->
+        (* Not a move in the game, so the last card may still be taken back. *)
+        in_round ~keep_undo:true (fun round ->
+            let* () = check (not (finished round)) Round_over in
+            Ok { round with keep_playing = true })
     | Play { seat; card } ->
         in_round ~keep_undo:true (fun round ->
             play room.settings round seat card)

@@ -90,6 +90,9 @@ type round = {
   hidden : Card.t option;  (** The card nobody has seen. *)
   guess : Card.t option;  (** What the crew thinks it was. *)
   event : event option;  (** The last thing everyone should be told about. *)
+  keep_playing : bool;
+      (** The crew will say how it went after the last trick, whatever the app
+          makes of it before then. *)
   undo : round option;
       (** Before the last card was played, if it may be taken back. *)
 }
@@ -113,6 +116,7 @@ type action =
   | Remove_ghost
   | Deal of { settings : settings; seed : int }
   | End_round  (** Without recording a result. *)
+  | Keep_playing  (** Don't ask for the result until the last trick. *)
   | Play of { seat : Seat.t; card : Card.t }
   | Communicate of {
       seat : Seat.t;

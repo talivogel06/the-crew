@@ -19,7 +19,7 @@ let show clients =
           round.communications
       in
       let offered =
-        Page.buttons_starting (World.page client) "↩️ Take back" <> []
+        Page.buttons_starting (World.page client) "Take back" <> []
       in
       let refused =
         contains (Page.text (World.page client)) "You can't take back"
@@ -58,7 +58,7 @@ let game ?(tellable = true) () =
   (world, clients, leader, next)
 
 let take_back client =
-  match Page.buttons_starting (World.page client) "↩️ Take back" with
+  match Page.buttons_starting (World.page client) "Take back" with
   | [ msg ] -> World.send client msg
   | _ -> fail "expected one way to take it back"
 

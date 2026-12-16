@@ -897,6 +897,10 @@ let test_take_back () =
   Alcotest.(check bool) "communicated" true (Game.is_communicated r (c Pink 9));
   Alcotest.(check int) "a token is used" 2 (Game.tokens_left r);
   Alcotest.(check bool) "their turn again" true (Game.turn r = Some First);
+  (* And again with their next card, which also uses a token. *)
+  let again = apply back (Play { seat = First; card = c Pink 2 }) in
+  let again = ok (take_back again First Bottom) in
+  Alcotest.(check int) "two tokens used" 1 (Game.tokens_left (round again));
   (* The second and third players may too. *)
   let two = apply one (Play { seat = Second; card = c Pink 5 }) in
   let r = round (ok (take_back two Second Middle)) in

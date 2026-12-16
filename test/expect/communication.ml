@@ -20,7 +20,7 @@ let show clients =
       let told =
         List.map
           (fun (c : Game.communication) ->
-            Text.card c.card ^ " " ^ Text.position_marker c.position)
+            Text.card c.card ^ " " ^ Text.position_meaning c.position)
           round.communications
       in
       Printf.printf "%-3s | table: %-8s | told: %s | tokens: %d%s\n"
@@ -41,7 +41,7 @@ let open_menu client =
     && not (Game.is_communicated (round client) card)
   in
   let card = List.find can_tell hand in
-  press client "📡 Communicate Card";
+  press client "Communicate";
   World.send client (Open (Communicate (Some card)));
   Text.position_button (List.hd (Game.positions hand card))
 
@@ -81,7 +81,7 @@ let%expect_test "a trick begins at the same moment" =
   (* The card is saved, but this player hasn't heard about it yet. *)
   press one confirm;
   show [ one ];
-  [%expect {| Ann | table: -        | told: Pink 2 ▼ LOW | tokens: 2 |}];
+  [%expect {| Ann | table: -        | told: Pink 2 Lowest of suit | tokens: 2 |}];
   World.settle world clients;
   show clients;
   [%expect {|
@@ -103,9 +103,9 @@ let%expect_test "someone takes the last token while the menu is open" =
   World.settle world clients;
   show clients;
   [%expect {|
-    Ann | table: -        | told: Blue 1 ▼ LOW, Blue 9 ▲ HIGH, Pink 1 ▼ LOW | tokens: 0 | All the communication tokens have been used this round.
-    Bo  | table: -        | told: Blue 1 ▼ LOW, Blue 9 ▲ HIGH, Pink 1 ▼ LOW | tokens: 0
-    Cy  | table: -        | told: Blue 1 ▼ LOW, Blue 9 ▲ HIGH, Pink 1 ▼ LOW | tokens: 0
+    Ann | table: -        | told: Blue 1 Lowest of suit, Blue 9 Highest of suit, Pink 1 Lowest of suit | tokens: 0 | All the communication tokens have been used this round.
+    Bo  | table: -        | told: Blue 1 Lowest of suit, Blue 9 Highest of suit, Pink 1 Lowest of suit | tokens: 0
+    Cy  | table: -        | told: Blue 1 Lowest of suit, Blue 9 Highest of suit, Pink 1 Lowest of suit | tokens: 0
     |}]
 
 let%expect_test "two players take the last token at the same moment" =
@@ -119,7 +119,7 @@ let%expect_test "two players take the last token at the same moment" =
   World.settle world clients;
   show clients;
   [%expect {|
-    Ann | table: -        | told: Blue 1 ▼ LOW, Blue 9 ▲ HIGH, Pink 2 ▼ LOW | tokens: 0
-    Bo  | table: -        | told: Blue 1 ▼ LOW, Blue 9 ▲ HIGH, Pink 2 ▼ LOW | tokens: 0
-    Cy  | table: -        | told: Blue 1 ▼ LOW, Blue 9 ▲ HIGH, Pink 2 ▼ LOW | tokens: 0 | All the communication tokens have been used this round.
+    Ann | table: -        | told: Blue 1 Lowest of suit, Blue 9 Highest of suit, Pink 2 Lowest of suit | tokens: 0
+    Bo  | table: -        | told: Blue 1 Lowest of suit, Blue 9 Highest of suit, Pink 2 Lowest of suit | tokens: 0
+    Cy  | table: -        | told: Blue 1 Lowest of suit, Blue 9 Highest of suit, Pink 2 Lowest of suit | tokens: 0 | All the communication tokens have been used this round.
     |}]

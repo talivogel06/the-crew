@@ -1,5 +1,5 @@
-; The whole website ends up in _build/default/web: index.html, styles.css
-; and main.bc.js.
+; The whole website ends up in _build/default/web: index.html, styles.css,
+; main.bc.js and the drawings.
 
 (executable
  (name main)
@@ -7,6 +7,8 @@
  (libraries app sync vdom))
 
 (copy_files static/*.css)
+
+(copy_files static/art/*.svg)
 
 ; Browsers keep old copies of files, and a normal refresh only checks the page
 ; itself. So the page asks for "main.bc.js?v=...", with a number that changes

@@ -145,7 +145,7 @@ let test_offline () =
   client.online <- true;
   ignore (play_one world clients);
   same_everywhere clients;
-  sees client "● Online"
+  does_not_see client "Reconnecting..."
 
 let test_lost_reply () =
   let world, clients = three_players 3 in
@@ -302,6 +302,47 @@ let test_missing_card () =
       sees c (Text.verdict (Some (Succeeded { spaces = 4 }))))
     clients
 
+(** The app thinks it's over, but the crew would rather play on. *)
+let test_keep_playing () =
+  let decided client =
+    Game.is_decided (room client).settings (round client)
+  in
+  (* Task 7 has a secret number, which is too high or too low quite early. *)
+  let rec play_until_decided seed =
+    let world, clients = three_players ~task:"7" seed in
+    let a = List.hd clients in
+    while not (decided a || finished a) do
+      ignore (play_one world clients);
+      World.settle world clients
+    done;
+    if finished a then play_until_decided (seed + 1) else (world, clients)
+  in
+  let world, clients = play_until_decided 1 in
+  let asked = Text.verdict_note in
+  let guide, left, _ = by_role clients in
+  let secret = Text.target (Option.get (round guide).target) in
+  List.iter (fun c -> sees c asked) clients;
+  does_not_see guide secret;
+  press left Text.keep_playing;
+  World.settle world clients;
+  List.iter (fun c -> does_not_see c asked) clients;
+  (* It stays closed, and the secret stays secret, until the end. *)
+  while not (finished guide) do
+    does_not_see guide asked;
+    does_not_see guide secret;
+    ignore (play_one world clients);
+    World.settle world clients
+  done;
+  List.iter
+    (fun c ->
+      sees c asked;
+      sees c secret;
+      does_not_see c Text.keep_playing)
+    clients;
+  press guide Text.succeeded;
+  World.settle world clients;
+  Alcotest.(check int) "recorded" 1 (List.length (room guide).results)
+
 (** Two edits made before the page has been redrawn both count. *)
 let test_quick_edits () =
   let client = World.client (World.create 1) "a" in
@@ -357,8 +398,8 @@ let test_only_scout_plays_ghost () =
     while turn () <> Some Third do
       ignore (play_one world clients)
     done;
-    sees scout "(YOU CHOOSE)";
-    does_not_see guide "(YOU CHOOSE)";
+    sees scout "Play a card for Ghost";
+    does_not_see guide "Play a card for Ghost";
     let clickable c = List.length (Page.clickable_cards (World.page c)) in
     Alcotest.(check int) "the guide can't" 0 (clickable guide);
     let before = (round scout).hands.third in
@@ -381,7 +422,7 @@ let test_no_reminders () =
   World.send a (Act (Communicate { seat = First; card; position; seed = 1 }));
   World.settle world clients;
   List.iter (fun c -> does_not_see c "REMINDER") clients;
-  sees a (Text.position_marker position)
+  sees a (Text.position_meaning position)
 
 let test_change_the_result () =
   let world, clients = three_players ~task:"1" 5 in
@@ -430,7 +471,7 @@ let test_communicate () =
   let hand = Seat.get (round a).hands First in
   let card = List.find (fun c -> Game.positions hand c <> []) hand in
   let position = List.hd (Game.positions hand card) in
-  press a "📡 Communicate Card";
+  press a "Communicate";
   World.send a (Open (Communicate (Some card)));
   press a (Text.position_button position);
   World.settle world clients;
@@ -447,7 +488,7 @@ let test_paragliding_is_silent () =
   World.settle world clients;
   List.iter
     (fun client ->
-      let button = Page.button (World.page client) "📡 Communicate Card" in
+      let button = Page.button (World.page client) "Communicate" in
       Alcotest.(check bool) "greyed out" true (button = None);
       sees client "You can't communicate while paragliding.")
     clients
@@ -490,6 +531,7 @@ let () =
           case "noted card hidden from the others" test_noted_card_is_hidden;
           case "votes hidden" test_votes_are_hidden;
           case "missing card" test_missing_card;
+          case "keep playing" test_keep_playing;
           case "changing the result" test_change_the_result;
           case "quick edits" test_quick_edits;
           case "no peeking" test_no_peeking;

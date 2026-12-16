@@ -20,7 +20,6 @@ function buildOfficialDeck() {
   ["pink", "blue", "green", "yellow"].forEach(suit => {
     for (let val = 1; val <= 9; val++) {
       let icon = "";
-      // Exact stage-space card symbols:
       // Scooter: Blue 1 | Skis: Blue 7
       // Bicycles: Yellow 1, 3, 6 | Green 5, 9 | Blue 4
       // Machetes: Yellow 5, 8 | Blue 3 | Green 4, 6 | Pink 2, 7
@@ -75,7 +74,13 @@ localStorage.setItem("crew_pid", myPlayerId);
 
 let roomState = null;
 let pollTimer = null;
+
+// Transient client-side selection buffers
 let selectedTransferCardId = null;
+let selectedJeepCardIds = [];
+let selectedScooterCardId = null;
+let selectedParaglideCardId = null;
+let selectedSwapReplyCardId = null;
 
 // =========================================================================
 // FIRESTORE REST SYNC
@@ -301,6 +306,11 @@ async function dealNewRound() {
   }
   clearError();
 
+  selectedJeepCardIds = [];
+  selectedScooterCardId = null;
+  selectedParaglideCardId = null;
+  selectedSwapReplyCardId = null;
+
   const mode = document.getElementById("roundModeSelect").value;
   const fogX = Math.max(3, Math.min(12, parseInt(document.getElementById("fogHandSizeInput").value, 10) || 6));
   const taskNote = document.getElementById("taskNoteInput").value.trim();
@@ -386,13 +396,13 @@ async function dealNewRound() {
       roomState.game.pendingSpecialAction = {
         type: "scooter",
         actorSeat: scooterHolder.seat,
-        description: `${scooterHolder.name} holds the Scooter (Blue 1) and must secretly swap 1 card with a crewmate before Trick 1 (Helicopter 4 cannot be exchanged).`
+        description: `${scooterHolder.name} holds the Scooter (Blue 1). Choose a crewmate and pick 1 card from your hand to swap before Trick 1 (Helicopter 4 cannot be exchanged).`
       };
     }
   } else if (mode === "paragliding") {
     roomState.game.pendingSpecialAction = {
       type: "paragliding_init",
-      description: "Paragliding Space: Each crew member must place 1 card face down in front of them before Trick 1 (played on the final trick)."
+      description: "Paragliding Space: Each crew member must choose 1 card from their hand to place face down as their reserve card (played on the final trick)."
     };
   }
 
@@ -429,7 +439,6 @@ function openTileDrawModal() {
     selB.appendChild(optB);
   });
 
-  // Default Player 1 to current viewer, Player 2 to next player
   selA.value = me ? me.seat : 0;
   selB.value = ((me ? me.seat : 0) + 1) % roomState.players.length;
 
@@ -608,9 +617,10 @@ async function playCard(cardId) {
     }
 
     if (mode === "jeep_shuffle" && game.trickNumber === 3) {
+      selectedJeepCardIds = [];
       game.pendingSpecialAction = {
         type: "jeep",
-        description: "🚙 Jeep Space (After Trick 3): Each crew member must submit 2 non-communicated cards to be shuffled and dealt back."
+        description: "🚙 Jeep Space (After Trick 3): Pick 2 non-communicated cards from your hand to contribute to the center Jeep pool."
       };
     }
 
@@ -625,12 +635,13 @@ async function playCard(cardId) {
 }
 
 // =========================================================================
-// COMMUNICATION RULES
+// STRICT LIVE-VALIDATED COMMUNICATION RULES
 // =========================================================================
 function getValidCommPositions(hand, card) {
-  if (card.suit === "helicopter") return [];
+  if (!card || card.suit === "helicopter") return [];
   const sameSuit = hand.filter(c => c.suit === card.suit).sort((a, b) => a.value - b.value);
-  if (sameSuit.length === 1) return ["middle"];
+  if (sameSuit.length === 0) return [];
+  if (sameSuit.length === 1 && sameSuit[0].id === card.id) return ["middle"];
   const positions = [];
   if (sameSuit[sameSuit.length - 1].id === card.id) positions.push("top");
   if (sameSuit[0].id === card.id) positions.push("bottom");
@@ -646,6 +657,9 @@ function openCommModal() {
     if (g.currentTrick.length > 0) {
       return showError("Rulebook: Communication is only allowed BEFORE a trick begins, never during a trick.");
     }
+    if (g.pendingSpecialAction) {
+      return showError("Complete the pending special action before communicating.");
+    }
     if (!g.commTokens.find(t => !t.used)) {
       return showError("All 3 shared communication tokens have already been used this round.");
     }
@@ -657,7 +671,7 @@ function openCommModal() {
 
   me.hand.forEach(card => {
     const validPos = getValidCommPositions(me.hand, card);
-    const alreadyComm = g.communicatedCards.some(c => c.card.id === card.id);
+    const alreadyComm = g.communicatedCards.some(c => c.card.id === card.id && !c.played);
     const canComm = validPos.length > 0 && !alreadyComm;
 
     const el = createCardElement(card, canComm);
@@ -672,6 +686,14 @@ function openCommModal() {
 }
 
 function selectCardForComm(card, validPos) {
+  // Re-verify against current live hand when clicked
+  const me = getMyPlayer();
+  const livePos = getValidCommPositions(me.hand, card);
+  if (!livePos.length) {
+    closeModal("commModal");
+    return showError("Your hand changed—that card is no longer valid to communicate.");
+  }
+
   const posBox = document.getElementById("commPositionChoice");
   const btnBox = document.getElementById("commPositionButtons");
   posBox.classList.remove("hidden");
@@ -683,20 +705,55 @@ function selectCardForComm(card, validPos) {
     bottom: "▼ Bottom (Lowest)"
   };
 
-  validPos.forEach(pos => {
+  livePos.forEach(pos => {
     const b = document.createElement("button");
     b.className = "btn-emerald btn-sm";
     b.textContent = labels[pos];
-    b.onclick = () => confirmCommunication(card, pos);
+    b.onclick = () => confirmCommunication(card.id, pos);
     btnBox.appendChild(b);
   });
 }
 
-async function confirmCommunication(card, position) {
+async function confirmCommunication(cardId, position) {
   const me = getMyPlayer();
   const g = roomState.game;
+  if (!me || !g) return;
+
+  // LIVE RE-VALIDATION AT SUBMISSION TIME (fixes stale modal communication bug)
+  if (roomState.settings.strictComm) {
+    if (g.currentTrick.length > 0) {
+      closeModal("commModal");
+      return showError("Cannot communicate: A trick is already in progress.");
+    }
+    if (g.pendingSpecialAction) {
+      closeModal("commModal");
+      return showError("Cannot communicate while a special card action is pending.");
+    }
+  }
+
+  const liveCard = me.hand.find(c => c.id === cardId);
+  if (!liveCard) {
+    closeModal("commModal");
+    return showError("Communication cancelled: That card is no longer in your hand.");
+  }
+
+  const alreadyComm = g.communicatedCards.some(c => c.card.id === cardId && !c.played);
+  if (alreadyComm) {
+    closeModal("commModal");
+    return showError("That card has already been communicated.");
+  }
+
+  const liveValidPositions = getValidCommPositions(me.hand, liveCard);
+  if (!liveValidPositions.includes(position)) {
+    closeModal("commModal");
+    return showError("Communication invalid: Your hand changed since opening the window, so that position no longer applies.");
+  }
+
   const token = g.commTokens.find(t => !t.used);
-  if (!token) return;
+  if (!token) {
+    closeModal("commModal");
+    return showError("No unused communication tokens remain.");
+  }
 
   token.used = true;
   token.bySeat = me.seat;
@@ -704,17 +761,18 @@ async function confirmCommunication(card, position) {
   g.communicatedCards.push({
     seat: me.seat,
     playerName: me.name,
-    card,
+    card: liveCard,
     position,
     played: false
   });
 
+  clearError();
   closeModal("commModal");
   await saveRoomState(roomState);
 }
 
 // =========================================================================
-// CARD TRANSFERS & SPECIAL SPACE ACTIONS
+// CARD TRANSFERS (Direct Give OR Interactive 2-Way Swap) & SPECIAL SPACES
 // =========================================================================
 function openTransferModal() {
   const me = getMyPlayer();
@@ -722,6 +780,7 @@ function openTransferModal() {
   if (!me || !g) return;
   if (!roomState.settings.allowTransfers) return showError("Card transfers are disabled for this round.");
   if (g.currentTrick.length > 0) return showError("Card transfers can only be performed before a trick begins.");
+  if (g.pendingSpecialAction) return showError("Finish the current pending action before starting a card transfer.");
 
   selectedTransferCardId = null;
   const targetSel = document.getElementById("transferTargetSelect");
@@ -762,52 +821,128 @@ async function executeCardTransfer() {
   if (cardIdx === -1) return;
   const givenCard = me.hand.splice(cardIdx, 1)[0];
 
-  if (mode === "swap_random" && targetPlayer.hand.length > 0) {
-    const randIdx = Math.floor(Math.random() * targetPlayer.hand.length);
-    const receivedCard = targetPlayer.hand.splice(randIdx, 1)[0];
-    me.hand = sortCards([...me.hand, receivedCard]);
-    targetPlayer.hand = sortCards([...targetPlayer.hand, givenCard]);
-    showAlert(`⇄ ${me.name} and ${targetPlayer.name} swapped 1 card.`);
-  } else {
-    targetPlayer.hand = sortCards([...targetPlayer.hand, givenCard]);
-    showAlert(`➔ ${me.name} transferred 1 card to ${targetPlayer.name}.`);
+  // Clear communicated status if the transferred card was communicated
+  roomState.game.communicatedCards = roomState.game.communicatedCards.filter(
+    cc => !(cc.card.id === givenCard.id && !cc.played)
+  );
+
+  if (mode === "swap_choose" && targetPlayer.hand.length > 0) {
+    // Hold the given card in pendingSwap so targetPlayer chooses which card to return
+    selectedSwapReplyCardId = null;
+    roomState.game.pendingSpecialAction = {
+      type: "swap_reply",
+      fromSeat: me.seat,
+      fromName: me.name,
+      toSeat: targetSeat,
+      toName: targetPlayer.name,
+      offeredCard: givenCard,
+      description: `⇄ ${me.name} sent a card to ${targetPlayer.name} for a 2-way swap. ${targetPlayer.name}: pick 1 card from your hand to send back.`
+    };
+    closeModal("transferModal");
+    await saveRoomState(roomState);
+    return;
   }
 
+  targetPlayer.hand = sortCards([...targetPlayer.hand, givenCard]);
+  showAlert(`➔ ${me.name} transferred 1 card to ${targetPlayer.name}.`);
   closeModal("transferModal");
   await saveRoomState(roomState);
 }
 
-async function executeScooterSwap(targetSeat, cardId) {
+async function completeTwoWaySwap(replyCardId) {
+  const g = roomState.game;
+  const pa = g?.pendingSpecialAction;
+  if (!pa || pa.type !== "swap_reply") return;
+
+  const sender = roomState.players[pa.fromSeat];
+  const receiver = roomState.players[pa.toSeat];
+  const idx = receiver.hand.findIndex(c => c.id === replyCardId);
+  if (idx === -1) return;
+
+  const replyCard = receiver.hand.splice(idx, 1)[0];
+  g.communicatedCards = g.communicatedCards.filter(
+    cc => !(cc.card.id === replyCard.id && !cc.played)
+  );
+
+  receiver.hand = sortCards([...receiver.hand, pa.offeredCard]);
+  sender.hand = sortCards([...sender.hand, replyCard]);
+  g.pendingSpecialAction = null;
+  selectedSwapReplyCardId = null;
+
+  showAlert(`⇄ 2-way card swap completed between ${sender.name} and ${receiver.name}.`);
+  await saveRoomState(roomState);
+}
+
+// Scooter Swap: Blue 1 holder chooses recipient AND picks which card to send; recipient then chooses return card
+async function executeScooterSend(targetSeat, cardId) {
   const me = getMyPlayer();
   const target = roomState.players.find(p => p.seat === targetSeat);
   if (!me || !target || cardId === "helicopter-4") return;
 
   const myIdx = me.hand.findIndex(c => c.id === cardId);
-  const validTargetCards = target.hand.filter(c => c.id !== "helicopter-4");
-  if (myIdx === -1 || validTargetCards.length === 0) return;
+  if (myIdx === -1) return;
 
   const myCard = me.hand.splice(myIdx, 1)[0];
-  const theirCard = validTargetCards[Math.floor(Math.random() * validTargetCards.length)];
-  target.hand = target.hand.filter(c => c.id !== theirCard.id);
+  roomState.game.communicatedCards = roomState.game.communicatedCards.filter(
+    cc => !(cc.card.id === myCard.id && !cc.played)
+  );
 
-  me.hand = sortCards([...me.hand, theirCard]);
-  target.hand = sortCards([...target.hand, myCard]);
-
-  roomState.game.pendingSpecialAction = null;
-  showAlert(`🛴 Scooter Swap complete between ${me.name} and ${target.name}!`);
+  selectedSwapReplyCardId = null;
+  roomState.game.pendingSpecialAction = {
+    type: "scooter_reply",
+    fromSeat: me.seat,
+    fromName: me.name,
+    toSeat: targetSeat,
+    toName: target.name,
+    offeredCard: myCard,
+    description: `🛴 Scooter Swap: ${me.name} chose ${target.name} to swap cards with. ${target.name}: select 1 card (not Helicopter 4) to send back.`
+  };
+  selectedScooterCardId = null;
   await saveRoomState(roomState);
 }
 
-async function submitJeepCards(playerSeat) {
+async function completeScooterReply(replyCardId) {
+  const g = roomState.game;
+  const pa = g?.pendingSpecialAction;
+  if (!pa || pa.type !== "scooter_reply" || replyCardId === "helicopter-4") return;
+
+  const sender = roomState.players[pa.fromSeat];
+  const receiver = roomState.players[pa.toSeat];
+  const idx = receiver.hand.findIndex(c => c.id === replyCardId);
+  if (idx === -1) return;
+
+  const replyCard = receiver.hand.splice(idx, 1)[0];
+  g.communicatedCards = g.communicatedCards.filter(
+    cc => !(cc.card.id === replyCard.id && !cc.played)
+  );
+
+  receiver.hand = sortCards([...receiver.hand, pa.offeredCard]);
+  sender.hand = sortCards([...sender.hand, replyCard]);
+  g.pendingSpecialAction = null;
+  selectedSwapReplyCardId = null;
+
+  showAlert(`🛴 Scooter Swap complete between ${sender.name} and ${receiver.name}!`);
+  await saveRoomState(roomState);
+}
+
+// Jeep Pool: Each player manually picks 2 non-communicated cards from their hand
+async function submitChosenJeepCards(playerSeat, chosenIds) {
   const p = roomState.players[playerSeat];
   const g = roomState.game;
+  if (!p || !g || chosenIds.length !== 2) return;
+
   const commIds = new Set(g.communicatedCards.filter(c => c.seat === p.seat && !c.played).map(c => c.card.id));
-  const eligible = p.hand.filter(c => !commIds.has(c.id));
-  const picked = eligible.slice(0, 2);
-  if (picked.length < 2) return;
+  if (chosenIds.some(id => commIds.has(id))) {
+    return showError("Rulebook: Communicated cards may not be placed in the Jeep pool.");
+  }
+
+  const picked = p.hand.filter(c => chosenIds.includes(c.id));
+  if (picked.length !== 2) return;
 
   p.jeepSubmitted = picked;
-  p.hand = p.hand.filter(c => !picked.some(x => x.id === c.id));
+  p.hand = p.hand.filter(c => !chosenIds.includes(c.id));
+  selectedJeepCardIds = [];
+  clearError();
 
   if (roomState.players.every(pl => pl.jeepSubmitted.length === 2)) {
     const pool = shuffle(roomState.players.flatMap(pl => pl.jeepSubmitted));
@@ -821,6 +956,7 @@ async function submitJeepCards(playerSeat) {
   await saveRoomState(roomState);
 }
 
+// Paragliding Reserve: Player chooses which card to place face-down
 async function setParaglidingReserve(playerSeat, cardId) {
   const p = roomState.players[playerSeat];
   const idx = p.hand.findIndex(c => c.id === cardId);
@@ -828,6 +964,7 @@ async function setParaglidingReserve(playerSeat, cardId) {
   const chosen = p.hand.splice(idx, 1)[0];
   if (p.reserveCard) p.hand = sortCards([...p.hand, p.reserveCard]);
   p.reserveCard = chosen;
+  selectedParaglideCardId = null;
 
   if (roomState.players.every(pl => pl.reserveCard !== null)) {
     roomState.game.pendingSpecialAction = null;
@@ -861,18 +998,11 @@ function closeModal(id) {
 }
 
 // =========================================================================
-// UI RENDERING
+// UI RENDERING (WITH TALMUD-STYLE WRAPPING GAME TABLE)
 // =========================================================================
-function createCardElement(card, playable = false, extraTag = null, commPos = null) {
+function createCardElement(card, playable = false, commPos = null) {
   const div = document.createElement("div");
   div.className = `playing-card ${card.suit} ${playable ? "playable" : ""}`;
-
-  if (extraTag) {
-    const tag = document.createElement("span");
-    tag.className = "card-reminder-pill";
-    tag.textContent = extraTag;
-    div.appendChild(tag);
-  }
 
   if (commPos) {
     const badge = document.createElement("span");
@@ -925,6 +1055,10 @@ function renderSeatSwitcher(containerId) {
     btn.textContent = `View: ${p.name}`;
     btn.onclick = () => {
       myPlayerId = p.id;
+      selectedJeepCardIds = [];
+      selectedScooterCardId = null;
+      selectedParaglideCardId = null;
+      selectedSwapReplyCardId = null;
       render();
     };
     box.appendChild(btn);
@@ -988,6 +1122,47 @@ function renderSetupView() {
   document.getElementById("btnAddBot").classList.toggle("hidden", roomState.players.length >= 3);
 }
 
+function renderSideMarginSeat(containerId, player, g) {
+  const box = document.getElementById(containerId);
+  box.innerHTML = "";
+  if (!player) return;
+
+  const isTurn = g.turnSeat === player.seat && !g.trickPause;
+  box.classList.toggle("active-turn", isTurn);
+
+  const header = document.createElement("div");
+  header.className = "margin-seat-header";
+  header.innerHTML = `
+    <div class="space-between">
+      <strong style="font-size:0.95rem;color:#fff;">${player.name} ${player.seat === g.guideSeat ? "🧭" : ""}</strong>
+      ${isTurn ? `<span class="badge amber">Turn</span>` : ""}
+    </div>
+    <div class="subtitle" style="margin-top:4px;">
+      Hand: <strong>${player.hand.length}</strong> cards • Tricks: <strong>${player.tricksWon}</strong>
+    </div>
+  `;
+  box.appendChild(header);
+
+  const commZone = document.createElement("div");
+  commZone.className = "margin-comm-zone";
+
+  const activeComm = g.communicatedCards.find(c => c.seat === player.seat && !c.played);
+  if (activeComm) {
+    const lbl = document.createElement("div");
+    lbl.className = "subtitle";
+    lbl.style.marginBottom = "6px";
+    const meaning = activeComm.position === "top" ? "Highest of Suit" : activeComm.position === "bottom" ? "Lowest of Suit" : "Only Card of Suit";
+    lbl.innerHTML = `<strong style="color:#34d399;">Communicated</strong> (${meaning})`;
+    commZone.appendChild(lbl);
+    // Clean card with sonar badge only (no REMINDER banner)
+    commZone.appendChild(createCardElement(activeComm.card, false, activeComm.position));
+  } else {
+    commZone.innerHTML = `<span class="subtitle">No active communicated card</span>`;
+  }
+
+  box.appendChild(commZone);
+}
+
 function renderGameView() {
   const g = roomState.game;
   const me = getMyPlayer();
@@ -1009,7 +1184,7 @@ function renderGameView() {
   const drawBadge = document.getElementById("drawPileBadge");
   if (roomState.settings.mode === "fog_draw") {
     drawBadge.classList.remove("hidden");
-    drawBadge.textContent = `Draw Pile: ${g.drawPile.length} cards`;
+    drawBadge.textContent = `Draw Pile: ${g.drawPile.length}`;
   } else {
     drawBadge.classList.add("hidden");
   }
@@ -1018,7 +1193,17 @@ function renderGameView() {
     ? `🎯 Objective: ${roomState.settings.taskNote}`
     : `🧭 Guide: ${roomState.players[g.guideSeat].name} (Holds Helicopter 4)`;
 
-  // Secret 2-Player Tile Draw Panel (strictly visible only to the 2 selected players)
+  // Shared Communication Tokens in Top Margin
+  const tokenBox = document.getElementById("sharedTokensDisplay");
+  tokenBox.innerHTML = "";
+  g.commTokens.forEach((t, idx) => {
+    const pill = document.createElement("span");
+    pill.className = `token-dot ${t.used ? "red" : "green"}`;
+    pill.textContent = t.used ? `Token ${idx + 1}: Used` : `Token ${idx + 1}: Green`;
+    tokenBox.appendChild(pill);
+  });
+
+  // Secret 2-Player Tile Draw Panel
   const tilePanel = document.getElementById("secretTilePanel");
   const tileContent = document.getElementById("secretTileContent");
   tileContent.innerHTML = "";
@@ -1047,6 +1232,7 @@ function renderGameView() {
     tilePanel.classList.add("hidden");
   }
 
+  // Removed Cards (Special Stage 33-card mode)
   const remPanel = document.getElementById("removedCardsPanel");
   if (g.removedCards && g.removedCards.length > 0) {
     remPanel.classList.remove("hidden");
@@ -1057,97 +1243,148 @@ function renderGameView() {
     remPanel.classList.add("hidden");
   }
 
-  const tokenBox = document.getElementById("sharedTokensDisplay");
-  tokenBox.innerHTML = "";
-  g.commTokens.forEach((t, idx) => {
-    const pill = document.createElement("span");
-    pill.className = `token-dot ${t.used ? "red" : "green"}`;
-    pill.textContent = t.used ? `Token ${idx + 1}: Used` : `Token ${idx + 1}: Green`;
-    tokenBox.appendChild(pill);
-  });
-
-  const commArea = document.getElementById("publicCommArea");
-  commArea.innerHTML = "";
-  if (g.communicatedCards.length === 0) {
-    commArea.innerHTML = `<div class="subtitle">No cards communicated yet this round.</div>`;
-  } else {
-    g.communicatedCards.forEach(cc => {
-      const box = document.createElement("div");
-      box.className = "seat-card flex-row";
-      const ownerName = roomState.players[cc.seat]?.name || cc.playerName;
-      if (cc.played) {
-        box.innerHTML = `<div><strong>${ownerName}</strong>: ${SUITS[cc.card.suit].label} ${cc.card.value} <em>(Played)</em></div>`;
-      } else {
-        box.appendChild(createCardElement(cc.card, false, "REMINDER", cc.position));
-        const info = document.createElement("div");
-        const meaning = cc.position === "top" ? "Highest of suit" : cc.position === "bottom" ? "Lowest of suit" : "Only card of suit";
-        info.innerHTML = `<strong>${ownerName}</strong><div class="subtitle">${meaning}</div>`;
-        box.appendChild(info);
-      }
-      commArea.appendChild(box);
-    });
-  }
-
+  // Special Action Prompt (Interactive Card Selection for Jeep, Scooter, Paragliding, 2-Way Swap)
   const spPanel = document.getElementById("specialActionPanel");
+  const spPicker = document.getElementById("specialActionPicker");
   const spControls = document.getElementById("specialActionControls");
+  spPicker.innerHTML = "";
   spControls.innerHTML = "";
+
   if (g.pendingSpecialAction) {
     spPanel.classList.remove("hidden");
-    document.getElementById("specialActionDesc").textContent = g.pendingSpecialAction.description;
+    const pa = g.pendingSpecialAction;
+    document.getElementById("specialActionDesc").textContent = pa.description;
 
-    if (g.pendingSpecialAction.type === "scooter" && me.seat === g.pendingSpecialAction.actorSeat) {
+    if (pa.type === "jeep") {
+      if (me.jeepSubmitted.length === 2) {
+        spControls.innerHTML = `<span class="badge">✓ You submitted 2 cards. Waiting for remaining crewmates...</span>`;
+      } else {
+        const commIds = new Set(g.communicatedCards.filter(c => c.seat === me.seat && !c.played).map(c => c.card.id));
+        me.hand.forEach(card => {
+          const isComm = commIds.has(card.id);
+          const el = createCardElement(card, !isComm);
+          if (isComm) el.classList.add("unplayable");
+          if (selectedJeepCardIds.includes(card.id)) el.classList.add("selected");
+          if (!isComm) {
+            el.onclick = () => {
+              if (selectedJeepCardIds.includes(card.id)) {
+                selectedJeepCardIds = selectedJeepCardIds.filter(id => id !== card.id);
+              } else if (selectedJeepCardIds.length < 2) {
+                selectedJeepCardIds.push(card.id);
+              }
+              render();
+            };
+          }
+          spPicker.appendChild(el);
+        });
+
+        const btn = document.createElement("button");
+        btn.className = "btn-amber btn-sm";
+        btn.disabled = selectedJeepCardIds.length !== 2;
+        btn.textContent = `Submit Selected 2 Cards (${selectedJeepCardIds.length}/2)`;
+        btn.onclick = () => submitChosenJeepCards(me.seat, selectedJeepCardIds);
+        spControls.appendChild(btn);
+      }
+    } else if (pa.type === "scooter" && me.seat === pa.actorSeat) {
+      me.hand.forEach(card => {
+        const forbidden = card.id === "helicopter-4";
+        const el = createCardElement(card, !forbidden);
+        if (forbidden) el.classList.add("unplayable");
+        if (selectedScooterCardId === card.id) el.classList.add("selected");
+        if (!forbidden) {
+          el.onclick = () => {
+            selectedScooterCardId = card.id;
+            render();
+          };
+        }
+        spPicker.appendChild(el);
+      });
+
       roomState.players.forEach(target => {
         if (target.seat !== me.seat) {
-          const eligible = me.hand.filter(c => c.id !== "helicopter-4");
-          if (eligible.length > 0) {
-            const btn = document.createElement("button");
-            btn.className = "btn-amber btn-sm";
-            btn.textContent = `Swap ${SUITS[eligible[0].suit].label} ${eligible[0].value} with ${target.name}`;
-            btn.onclick = () => executeScooterSwap(target.seat, eligible[0].id);
-            spControls.appendChild(btn);
-          }
+          const btn = document.createElement("button");
+          btn.className = "btn-amber btn-sm";
+          btn.disabled = !selectedScooterCardId;
+          btn.textContent = `Swap Selected Card with ${target.name}`;
+          btn.onclick = () => executeScooterSend(target.seat, selectedScooterCardId);
+          spControls.appendChild(btn);
         }
       });
-    } else if (g.pendingSpecialAction.type === "jeep" && me.jeepSubmitted.length === 0) {
+    } else if (pa.type === "scooter_reply" && me.seat === pa.toSeat) {
+      me.hand.forEach(card => {
+        const forbidden = card.id === "helicopter-4";
+        const el = createCardElement(card, !forbidden);
+        if (forbidden) el.classList.add("unplayable");
+        if (selectedSwapReplyCardId === card.id) el.classList.add("selected");
+        if (!forbidden) {
+          el.onclick = () => {
+            selectedSwapReplyCardId = card.id;
+            render();
+          };
+        }
+        spPicker.appendChild(el);
+      });
+
       const btn = document.createElement("button");
       btn.className = "btn-amber btn-sm";
-      btn.textContent = "Submit 2 Non-Communicated Cards to Jeep Pool";
-      btn.onclick = () => submitJeepCards(me.seat);
+      btn.disabled = !selectedSwapReplyCardId;
+      btn.textContent = `Confirm Scooter Return Card to ${pa.fromName}`;
+      btn.onclick = () => completeScooterReply(selectedSwapReplyCardId);
       spControls.appendChild(btn);
-    } else if (g.pendingSpecialAction.type === "paragliding_init" && !me.reserveCard) {
+    } else if (pa.type === "swap_reply" && me.seat === pa.toSeat) {
+      me.hand.forEach(card => {
+        const el = createCardElement(card, true);
+        if (selectedSwapReplyCardId === card.id) el.classList.add("selected");
+        el.onclick = () => {
+          selectedSwapReplyCardId = card.id;
+          render();
+        };
+        spPicker.appendChild(el);
+      });
+
       const btn = document.createElement("button");
       btn.className = "btn-amber btn-sm";
-      btn.textContent = `Place First Card (${SUITS[me.hand[0].suit].label} ${me.hand[0].value}) Face-Down as Reserve`;
-      btn.onclick = () => setParaglidingReserve(me.seat, me.hand[0].id);
+      btn.disabled = !selectedSwapReplyCardId;
+      btn.textContent = `Send Selected Card Back to ${pa.fromName}`;
+      btn.onclick = () => completeTwoWaySwap(selectedSwapReplyCardId);
       spControls.appendChild(btn);
+    } else if (pa.type === "paragliding_init") {
+      if (me.reserveCard) {
+        spControls.innerHTML = `<span class="badge">✓ Reserve card set. Waiting for remaining crewmates...</span>`;
+      } else {
+        me.hand.forEach(card => {
+          const el = createCardElement(card, true);
+          if (selectedParaglideCardId === card.id) el.classList.add("selected");
+          el.onclick = () => {
+            selectedParaglideCardId = card.id;
+            render();
+          };
+          spPicker.appendChild(el);
+        });
+
+        const btn = document.createElement("button");
+        btn.className = "btn-amber btn-sm";
+        btn.disabled = !selectedParaglideCardId;
+        btn.textContent = "Set Selected Card as Face-Down Reserve";
+        btn.onclick = () => setParaglidingReserve(me.seat, selectedParaglideCardId);
+        spControls.appendChild(btn);
+      }
     }
   } else {
     spPanel.classList.add("hidden");
   }
 
-  const oppArea = document.getElementById("opponentsArea");
-  oppArea.innerHTML = "";
-  roomState.players.forEach(p => {
-    if (p.seat === me.seat) return;
-    const isTurn = g.turnSeat === p.seat && !g.trickPause;
-    const box = document.createElement("div");
-    box.className = `seat-card ${isTurn ? "active-turn" : ""}`;
-    box.innerHTML = `
-      <div class="space-between">
-        <div>
-          <strong>${p.name}</strong> ${p.seat === g.guideSeat ? "🧭 (Guide)" : ""}
-          ${isTurn ? `<span class="badge amber" style="margin-left:6px;">Turn</span>` : ""}
-        </div>
-        <div class="subtitle">Cards: <strong>${p.hand.length}</strong> • Tricks Won: <strong>${p.tricksWon}</strong></div>
-      </div>
-    `;
-    oppArea.appendChild(box);
-  });
+  // TALMUD FOLIO MARGINS: Left Seat = (me.seat + 1) % 3, Right Seat = (me.seat + 2) % 3
+  const leftPlayer = roomState.players[(me.seat + 1) % 3];
+  const rightPlayer = roomState.players[(me.seat + 2) % 3];
+  renderSideMarginSeat("leftSeatColumn", leftPlayer, g);
+  renderSideMarginSeat("rightSeatColumn", rightPlayer, g);
 
+  // CENTER CORE: Trick Table
   const turnPlayer = roomState.players[g.turnSeat];
   document.getElementById("turnPromptTitle").textContent = g.trickPause
     ? "Resolving Trick..."
-    : `Turn: ${turnPlayer ? turnPlayer.name : ""} ${turnPlayer?.seat === me.seat ? "(YOUR TURN)" : ""}`;
+    : `Center Trick • Turn: ${turnPlayer ? turnPlayer.name : ""}`;
 
   const leadBadge = document.getElementById("leadSuitBadge");
   if (g.currentTrick.length > 0) {
@@ -1174,22 +1411,46 @@ function renderGameView() {
     });
   }
 
+  // BOTTOM MARGIN DOCK: Your Communicated Card + Fanned Hand
   const myTurn = g.turnSeat === me.seat && !g.trickPause;
   document.getElementById("myHandPanel").classList.toggle("active-turn", myTurn);
-  document.getElementById("mySeatHeader").textContent = `${me.name}'s Hand ${me.seat === g.guideSeat ? "🧭 (Guide)" : ""} • Tricks Won: ${me.tricksWon}`;
+  document.getElementById("myTurnPill").classList.toggle("hidden", !myTurn);
+  document.getElementById("mySeatHeader").textContent = `${me.name} ${me.seat === g.guideSeat ? "🧭 (Guide)" : ""} • Tricks Won: ${me.tricksWon}`;
 
-  const resArea = document.getElementById("myReserveArea");
-  if (roomState.settings.mode === "paragliding" && me.reserveCard) {
-    resArea.classList.remove("hidden");
-    resArea.innerHTML = `<div class="subtitle" style="margin-bottom:6px;">🪂 Paragliding Reserve (Played on Final Trick):</div>`;
-    const isLastTrick = g.trickNumber === g.totalTricks;
-    const rCard = createCardElement(me.reserveCard, isLastTrick && myTurn, "RESERVE");
-    if (isLastTrick && myTurn) {
-      rCard.onclick = () => playCard(me.reserveCard.id);
+  const myTableCards = document.getElementById("myTableCardsArea");
+  myTableCards.innerHTML = "";
+  const myActiveComm = g.communicatedCards.find(c => c.seat === me.seat && !c.played);
+  const hasReserve = roomState.settings.mode === "paragliding" && me.reserveCard;
+
+  if (myActiveComm || hasReserve) {
+    myTableCards.classList.remove("hidden");
+    if (myActiveComm) {
+      const wrap = document.createElement("div");
+      wrap.className = "trick-slot";
+      wrap.appendChild(createCardElement(myActiveComm.card, false, myActiveComm.position));
+      const lbl = document.createElement("div");
+      lbl.className = "trick-slot-name";
+      lbl.textContent = "Communicated";
+      wrap.appendChild(lbl);
+      myTableCards.appendChild(wrap);
     }
-    resArea.appendChild(rCard);
+    if (hasReserve) {
+      const wrap = document.createElement("div");
+      wrap.className = "trick-slot";
+      const isLastTrick = g.trickNumber === g.totalTricks;
+      const rCard = createCardElement(me.reserveCard, isLastTrick && myTurn);
+      if (isLastTrick && myTurn) {
+        rCard.onclick = () => playCard(me.reserveCard.id);
+      }
+      wrap.appendChild(rCard);
+      const lbl = document.createElement("div");
+      lbl.className = "trick-slot-name";
+      lbl.textContent = "🪂 Reserve";
+      wrap.appendChild(lbl);
+      myTableCards.appendChild(wrap);
+    }
   } else {
-    resArea.classList.add("hidden");
+    myTableCards.classList.add("hidden");
   }
 
   const myCardsBox = document.getElementById("myHandCards");
@@ -1200,7 +1461,6 @@ function renderGameView() {
     const el = createCardElement(
       card,
       legal,
-      commInfo ? "REMINDER" : null,
       commInfo ? commInfo.position : null
     );
     if (!legal && myTurn) {

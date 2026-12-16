@@ -1,0 +1,18 @@
+// Who may use the game's database. Paste this into the Firebase console under
+// Firestore Database > Rules, and publish it. It has no end date.
+rules_version = '2';
+service cloud.firestore {
+  match /databases/{database}/documents {
+    match /crew_rooms/{code} {
+      // Anyone with a room's code may open it. Nobody may list the rooms.
+      allow get: if true;
+
+      // Only documents that look like a room, and nothing huge.
+      allow create, update: if code.matches('^[A-Z0-9]{5}$')
+        && request.resource.data.keys().hasOnly(['format', 'state'])
+        && request.resource.data.format is string
+        && request.resource.data.state is string
+        && request.resource.data.state.size() < 300000;
+    }
+  }
+}

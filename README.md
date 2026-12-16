@@ -24,7 +24,7 @@ export ac_cv_func_pipe2=no ac_cv_func_dup3=no
 ```sh
 dune build --watch       # rebuild whenever a file is saved
 python3 dev/server.py    # in another terminal: http://localhost:8000
-dune test                # no browser needed, about 20 seconds
+dune test                # no browser needed, about 30 seconds
 ```
 
 The local server keeps rooms in its own memory, so it never touches real games.
@@ -36,12 +36,19 @@ simulated crewmates, or use Local Pass & Play.
 
 | Folder  | What it does |
 | ------- | ------------ |
-| `rules` | The game itself. `Game.apply` takes a room and an action and gives the new room, or the reason it isn't allowed. |
+| `rules` | The game itself. `Game.apply` takes a room and an action and gives the new room, or the reason it isn't allowed. `task.ml` lists the 104 task cards, each with a function that judges it. |
 | `sync`  | Saves and loads rooms. If two people act at once, the second action is applied again on top of the first. |
 | `app`   | The screens. `state.ml` is the model and its updates, `view.ml` the pages, and `text.ml` all the wording. |
 | `web`   | Connects `app` to the browser. The database address is in `web/static/index.html`. |
 | `test`  | Thousands of random rounds, and simulated players on a slow, unreliable network. |
-| `test/expect` | Expect tests: what each player sees, step by step. After an intended change, accept the new output with `dune promote`. |
+| `test/expect` | Expect tests: what each player sees, step by step, and how every task is judged. After an intended change, accept the new output with `dune promote`. |
+
+## The database
+
+Rooms are stored in Firestore, part of a Firebase project on the free plan.
+`firestore.rules` says who may use it. To move to another project, paste that
+file into the Firebase console (Firestore Database > Rules), publish it, and put
+the project's ID into the address in `web/static/index.html`.
 
 ## Publish
 

@@ -89,3 +89,15 @@ let unselected_cards page =
   cards page
   |> List.filter (fun n -> not (has_class "selected" n))
   |> List.filter_map click
+
+(** Answers to a question that aren't cards, such as numbers and colors. *)
+let options page =
+  fst (nodes page)
+  |> List.filter (has_class "option")
+  |> List.filter_map click
+
+(** What typing this into the first text box does. *)
+let typing page input =
+  fst (nodes page)
+  |> List.find (fun n -> n.tag = "input")
+  |> fun n -> Option.get (message "input" ~input n.attributes)

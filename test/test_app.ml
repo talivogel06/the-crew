@@ -6,10 +6,20 @@ open Players
 let finished client =
   match (room client).round with Some r -> Game.finished r | None -> false
 
+(** A different task for each seed, all 104 of them in turn. *)
+let task_for seed = string_of_int (1 + (seed mod List.length Task.all))
+
+(** Guess the missing card, if there is one. *)
+let guess_if_asked rng client =
+  let round = round client in
+  if Option.is_some round.hidden && Option.is_none round.guess then (
+    ignore (try_to_act rng client);
+    press client "Confirm")
+
 (** Play with every message delayed and reordered at random. *)
-let test_online_round place () =
-  for seed = 1 to 25 do
-    let world, clients = three_players ~place seed in
+let test_online_round first place () =
+  for seed = first to first + 24 do
+    let world, clients = three_players ~place ~task:(task_for seed) seed in
     let steps = ref 0 in
     while not (List.for_all finished clients) do
       incr steps;
@@ -22,15 +32,25 @@ let test_online_round place () =
     done;
     World.settle world clients;
     same_everywhere clients;
-    List.iter (fun c -> sees c "Round complete!") clients
+    List.iter (fun c -> sees c "Round complete!") clients;
+    guess_if_asked world.rng (List.hd clients);
+    World.settle world clients;
+    (* All three record the result before hearing from each other. *)
+    List.iter (fun c -> press c Text.failed) clients;
+    World.settle world clients;
+    same_everywhere clients;
+    Alcotest.(check int)
+      "recorded once" 1
+      (List.length (room (List.hd clients)).results)
   done
 
-let test_local_round place () =
+let test_local_round first place () =
   let world = World.create 1 in
   let client = World.client world "a" in
   press client "Local Pass & Play";
-  for _ = 1 to 5 do
+  for seed = first to first + 24 do
     set_place client place;
+    set_task client (task_for seed);
     press client "🃏 Deal Cards & Start Round";
     let steps = ref 0 in
     while not (finished client) do
@@ -41,8 +61,13 @@ let test_local_round place () =
         let seats = Page.buttons_starting (World.page client) "View: " in
         World.send client (fst (World.draw world.rng seats))
     done;
-    press client "New Round"
+    World.fire_timers client;
+    guess_if_asked world.rng client;
+    press client (if seed mod 2 = 0 then Text.succeeded else Text.failed)
   done;
+  Alcotest.(check int)
+    "every round is recorded" 25
+    (List.length (room client).results);
   Alcotest.(check int) "no network use" 0 (List.length world.in_flight)
 
 let test_simultaneous_choices () =
@@ -163,18 +188,116 @@ let test_local_then_online () =
   Alcotest.(check int) "two players" 2 (List.length (room b).crew);
   Alcotest.(check bool) "second seat" true (State.viewer_seat (session b) = Second)
 
-let test_secrets () =
-  let world, clients = three_players 2 in
-  let a, b, c =
-    match clients with [ a; b; c ] -> (a, b, c) | _ -> assert false
-  in
-  press a "🎲 Draw Tiles";
-  press a "Draw Secret Tiles";
+let by_role clients =
+  let guide = (round (List.hd clients)).guide in
+  let sitting seat c = Seat.equal (State.viewer_seat (session c)) seat in
+  let find seat = List.find (sitting seat) clients in
+  (find guide, find (Seat.left guide), find (Seat.right guide))
+
+let test_target_is_hidden () =
+  let _, clients = three_players ~task:"7" 2 in
+  let guide, left, right = by_role clients in
+  let secret = Text.target (Option.get (round guide).target) in
+  does_not_see guide secret;
+  sees guide Text.target_hidden;
+  sees left secret;
+  sees right secret
+
+let test_answer_is_hidden () =
+  let world, clients = three_players ~task:"29" 2 in
+  let guide, left, _ = by_role clients in
+  World.send guide (Select_answer (Number_is 9));
+  press guide "Confirm";
   World.settle world clients;
-  sees a "Only the two selected crewmates";
-  sees b "Only the two selected crewmates";
-  sees c "each drew a secret tile (hidden from you)";
-  does_not_see c "Only the two selected crewmates"
+  sees guide ": 9";
+  sees left "has answered in secret";
+  does_not_see left ": 9"
+
+let test_noted_card_is_hidden () =
+  let world = World.create 3 in
+  let a, code = start world in
+  let b = join world "Bo" code in
+  World.deliver_all world;
+  let c = join world "Cy" code in
+  World.settle world [ a; b; c ];
+  set_task a ~takers:[] "48";
+  Alcotest.(check bool)
+    "can't deal yet" true
+    (Page.button (World.page a) "🃏 Deal Cards & Start Round" = None);
+  press a "Bo";
+  press a "🃏 Deal Cards & Start Round";
+  World.settle world [ a; b; c ];
+  let card = snd (List.hd (round a).noted) in
+  let secret = Text.noted ~name:"Bo" [ card ] in
+  sees b secret;
+  List.iter
+    (fun x ->
+      does_not_see x secret;
+      sees x "Bo drew a secret card")
+    [ a; c ]
+
+let test_votes_are_hidden () =
+  let world, clients = three_players ~task:"50" 2 in
+  let guide, left, _ = by_role clients in
+  press left Text.vote_yes;
+  World.settle world clients;
+  (* The guide can't tell who has voted, or how. *)
+  sees guide Text.vote_yes;
+  does_not_see guide "Taken on by"
+
+(** The missing card must not show up anywhere until it has been guessed. *)
+let test_missing_card () =
+  let world, clients = three_players ~task:"96" 5 in
+  while not (finished (List.hd clients)) do
+    ignore (play_one world clients)
+  done;
+  World.settle world clients;
+  let a = List.hd clients in
+  List.iter
+    (fun c ->
+      does_not_see c "Every Trick";
+      does_not_see c "The missing card was")
+    clients;
+  let hidden = Option.get (round a).hidden in
+  World.send a (Pick { card = hidden; limit = 1 });
+  press a "Confirm";
+  World.settle world clients;
+  List.iter
+    (fun c ->
+      sees c "The missing card was";
+      sees c "Every Trick";
+      sees c (Text.verdict (Some (Succeeded { spaces = 4 }))))
+    clients
+
+(** Two edits made before the page has been redrawn both count. *)
+let test_quick_edits () =
+  let client = World.client (World.create 1) "a" in
+  press client "Local Pass & Play";
+  let page = World.page client in
+  let pick = List.hd (Page.buttons_starting page "🛵") in
+  let typed = Page.typing page "41" in
+  World.send client pick;
+  World.send client typed;
+  let settings = State.settings_of_form (session client).form in
+  Alcotest.(check bool)
+    "both are kept" true
+    (settings.place = Space Scooter
+    && settings.task = Numbered { number = 41; takers = [] })
+
+let test_change_the_result () =
+  let world, clients = three_players ~task:"1" 5 in
+  let a = List.hd clients in
+  press a "End Round";
+  World.send a (Set_spaces "2");
+  press a Text.succeeded;
+  World.settle world clients;
+  List.iter (fun c -> sees c "🚂 Train • Task 1 • 2 spaces") clients;
+  press a "🃏 Deal Cards & Start Round";
+  World.settle world clients;
+  press a "End Round";
+  press a "Throw Away Without Recording";
+  World.settle world clients;
+  Alcotest.(check int) "still one" 1 (List.length (room a).results)
 
 let test_database_problems () =
   let world = World.create 1 in
@@ -236,7 +359,10 @@ let places =
 
 let () =
   let case name f = Alcotest.test_case name `Quick f in
-  let each f = List.map (fun p -> case (Game.show_place p) (f p)) places in
+  (* 25 rounds in each place, which covers every task several times. *)
+  let each f =
+    List.mapi (fun i p -> case (Game.show_place p) (f (1 + (25 * i)) p)) places
+  in
   Alcotest.run "app"
     [
       ("local rounds", each test_local_round);
@@ -257,7 +383,13 @@ let () =
         ] );
       ( "screens",
         [
-          case "secret tiles" test_secrets;
+          case "target hidden from the guide" test_target_is_hidden;
+          case "answer hidden from the others" test_answer_is_hidden;
+          case "noted card hidden from the others" test_noted_card_is_hidden;
+          case "votes hidden" test_votes_are_hidden;
+          case "missing card" test_missing_card;
+          case "changing the result" test_change_the_result;
+          case "quick edits" test_quick_edits;
           case "names are plain text" test_names_are_text;
           case "communicating" test_communicate;
           case "paragliding is silent" test_paragliding_is_silent;

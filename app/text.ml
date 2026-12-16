@@ -172,7 +172,93 @@ let scooter_waiting name = Printf.sprintf "🛵 Waiting for %s to choose..." nam
 let waiting_for names =
   Printf.sprintf "Waiting for %s to choose..." (String.concat " and " names)
 
+(* Tasks *)
+
+let count thing n =
+  Printf.sprintf "%d %s%s" n thing (if n = 1 then "" else "s")
+
+let spaces = count "space"
+
+(** With a proper minus sign. *)
+let signed n = if n < 0 then Printf.sprintf "−%d" (-n) else string_of_int n
+
+let difficulty : Task.difficulty -> string = function
+  | Standard n -> spaces n
+  | Special 0 -> "Special"
+  | Special n -> "Special, " ^ signed n
+
+let task : Game.task -> string = function
+  | Numbered { number; _ } -> Printf.sprintf "Task %d" number
+  | Written "" -> "No task entered"
+  | Written text -> text
+
+let pick_takers = function
+  | 1 -> "Before seeing any cards, choose who will take on this task:"
+  | n ->
+      Printf.sprintf
+        "Before seeing any cards, choose %d players to take on this task:" n
+
+let vote = "Who will take on this task? Nobody sees your vote until all are in."
+let vote_yes = "I'll take it"
+let vote_no = "Not me"
+let pick_volunteer = "More than one of you volunteered. Pick who takes it on."
+let give_to name = "Give it to " ^ name
+
+let ask : Task.ask -> string = function
+  | Number _ -> "Choose your number."
+  | Color -> "Choose a color."
+  | Unused_color -> "Choose a color that nobody has named yet."
+  | Neighbor -> "Choose a player."
+  | Own_card -> "Choose one of your cards to lay face up."
+
+let secret_question = "Only you will see this until the round is over."
+
+let answer name : Task.answer -> string = function
+  | Number_is n -> string_of_int n
+  | Color_is color -> suit color
+  | Player_is seat -> name seat
+  | Card_is c -> card c
+
+let target n = Printf.sprintf "🤫 The guide must win exactly %d." n
+
+let target_hidden =
+  "🤫 The others know how many you must win. You will find out at the end."
+
+let noted ~name cards =
+  Printf.sprintf "🤫 %s must win %s." name
+    (String.concat " and " (List.map card cards))
+
+let noted_hidden ~name count =
+  Printf.sprintf "🤫 %s drew %s." name
+    (if count = 1 then "a secret card" else "two secret cards")
+
+let points_so_far n = Printf.sprintf "So far: %s" (signed n)
+
+let guess =
+  "🔍 Work out together which card was missing, then choose it here."
+
+let guessed ~hidden ~guess =
+  Printf.sprintf "The missing card was %s. You said %s." (card hidden)
+    (card guess)
+
+let verdict : Task.verdict option -> string = function
+  | Some (Succeeded _) -> "✅ It looks like you did it!"
+  | Some Failed -> "❌ It looks like the task failed."
+  | Some (Undecided _) -> "The task isn't decided yet."
+  | None -> "Did you do it? The app can't judge a task that was typed in."
+
+let verdict_note = "This is only a suggestion. You have the last word."
+let succeeded = "✓ Succeeded"
+let failed = "✗ Failed"
+
+let past_round ({ place; task = t; spaces = n } : Game.past_round) =
+  Printf.sprintf "%s %s • %s • %s" (place_picture place) (place_name place)
+    (task t)
+    (if n = 0 then "failed" else spaces n)
+
 let event name : Game.event -> string = function
+  | Nobody_volunteered ->
+      "Nobody who can take the task volunteered, so everyone votes again."
   | Hands_passed ->
       "🎿 Skis (Blue 7) played! Everyone passed their entire hand to the left."
   | Helicopter_cards_passed -> "🚁 Everyone passed 1 card to the left."
@@ -184,10 +270,7 @@ let event name : Game.event -> string = function
         "⛈️ %s tried to communicate, but the token landed on red." (name seat)
 
 let round_complete tricks =
-  Printf.sprintf
-    "🏁 Round complete! All %d tricks played. Click \"New Round\" to start the \
-     next one."
-    tricks
+  Printf.sprintf "🏁 Round complete! All %d tricks played." tricks
 
 (* Problems *)
 
@@ -227,9 +310,15 @@ let error : Game.error -> string = function
       "Communicated cards have to stay in your hand."
   | Guide_card_must_stay -> "Helicopter 4 cannot be exchanged."
   | No_reserve_card -> "You have no reserve card to change."
-  | Same_player_twice -> "Choose two different crew members."
-  | Tile_range_too_small ->
-      "The tile range must include at least 2 numbers (e.g., 1 to 5)."
+  | No_such_task -> "Task cards are numbered from 1 to 104."
+  | Wrong_takers 1 -> "Choose 1 player to take on the task."
+  | Wrong_takers n -> Printf.sprintf "Choose %d players to take on the task." n
+  | Not_a_choice -> "That can't be chosen any more."
+  | Already_face_up -> "That card is already face up for the task."
+  | Task_forbids_communication ->
+      "The task doesn't let you communicate this round."
+  | Tricks_left -> "Finish all the tricks first."
+  | Already_recorded -> "That round has already been recorded."
 
 let failure : Sync.failure -> string = function
   | Unreachable ->
@@ -247,4 +336,3 @@ let failure : Sync.failure -> string = function
         status
 
 let bad_room_code = "Please enter a 5-character room code."
-let bad_tile_numbers = "Enter whole numbers for the tile range."

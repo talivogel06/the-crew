@@ -426,33 +426,6 @@ button:disabled {
   margin-bottom: 12px;
 }
 
-/* Secret Number Tiles */
-.number-tile {
-  display: inline-flex;
-  align-items: center;
-  gap: 10px;
-  background: linear-gradient(135deg, #581c87, #3b0764);
-  border: 2px solid #c084fc;
-  color: #f3e8ff;
-  border-radius: 12px;
-  padding: 8px 14px;
-  font-weight: 800;
-  box-shadow: 0 6px 16px rgba(0, 0, 0, 0.45);
-}
-
-.number-tile-val {
-  display: inline-flex;
-  align-items: center;
-  justify-content: center;
-  width: 34px;
-  height: 34px;
-  border-radius: 8px;
-  background: #f3e8ff;
-  color: #3b0764;
-  font-size: 1.2rem;
-  font-weight: 900;
-}
-
 /* Modals */
 .modal-backdrop {
   position: fixed;
@@ -549,19 +522,6 @@ label > select {
   margin-top: 10px;
 }
 
-.secret-tiles {
-  border-color: rgba(168, 85, 247, 0.55);
-  background: rgba(24, 15, 48, 0.94);
-}
-
-.secret-tiles .number-tile {
-  margin-top: 10px;
-}
-
-.secret-tiles h3 {
-  color: #d8b4fe;
-}
-
 .modal-card > .flex-row {
   margin: 12px 0;
 }
@@ -606,3 +566,57 @@ label > select {
 .panel > input + .flex-row {
   margin-top: 14px;
 }
+
+/* Tasks */
+.task-preview {
+  margin-top: 10px;
+  padding: 10px 12px;
+  border-radius: 10px;
+  background: rgba(4, 13, 26, 0.6);
+  border: 1px solid rgba(251, 191, 36, 0.35);
+}
+
+.task-preview > * + * {
+  margin-top: 8px;
+}
+
+.task .flex-row h3 {
+  margin: 0;
+}
+
+.option {
+  min-width: 46px;
+  padding: 10px 14px;
+  background: rgba(4, 13, 26, 0.6);
+  color: #e2e8f0;
+  border: 1px solid rgba(56, 189, 248, 0.35);
+}
+
+.option.selected {
+  border-color: var(--accent-amber);
+  background: rgba(251, 191, 36, 0.2);
+}
+
+/* Going over a finished round */
+.review {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 6px;
+  padding: 5px 0;
+  font-size: 0.85rem;
+}
+
+.chip {
+  padding: 1px 7px;
+  border-radius: 6px;
+  color: #fff;
+  font-weight: 700;
+  white-space: nowrap;
+}
+
+.chip.pink { background: #be185d; }
+.chip.blue { background: #1d4ed8; }
+.chip.green { background: #047857; }
+.chip.yellow { background: #a16207; }
+.chip.heli { background: #475569; }

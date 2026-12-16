@@ -7,10 +7,19 @@ type place =
   | Space of Space.t
   | Special_stage  (** Remove 7 cards (never Helicopter 4): 11 each. *)
 
+type task =
+  | Numbered of { number : int; takers : Seat.t list }
+      (** The takers are those picked before dealing, for the few tasks that
+          need it. *)
+  | Written of string  (** Typed in by the players, who judge it themselves. *)
+
+type past_round = { place : place; task : task; spaces : int }
+(** How far the crew moved. Zero if the task failed. *)
+
 type settings = {
   place : place;
   driver : Seat.t;  (** Who steers, if this is a dog sled. *)
-  note : string;
+  task : task;
 }
 
 val default_settings : settings
@@ -19,8 +28,8 @@ type player = { id : string; name : string }
 
 (** {1 A round} *)
 
-type play = { seat : Seat.t; card : Card.t }
-type trick = { winner : Seat.t; plays : play list }
+type play = Trick.play = { seat : Seat.t; card : Card.t }
+type trick = Trick.t = { winner : Seat.t; plays : play list }
 
 type position = Top | Middle | Bottom
 (** Highest, only, or lowest of its suit in the player's hand. *)
@@ -30,19 +39,19 @@ type communication = { card : Card.t; position : position }
 type choice = Reserve_card | Helicopter_card | Jeep_cards
 
 type pending =
+  | Voting of bool option Seat.each
+      (** Who wants to take on the task. Nobody sees the votes until all three
+          are in. *)
+  | Picking_taker of Seat.t list  (** The guide picks one of the volunteers. *)
+  | Questions  (** See {!open_questions}. *)
   | Scooter_swap of { holder : Seat.t; offer : (Seat.t * Card.t) option }
       (** First the holder of the scooter picks a player and a card, and then
           that player picks a card to give back. *)
   | Choosing of { choice : choice; picks : Card.t list Seat.each }
       (** Everyone picks; nothing moves until the last pick is in. *)
 
-type tiles = {
-  low : int;
-  high : int;
-  drawn : (Seat.t * int) list;
-}
-
 type event =
+  | Nobody_volunteered
   | Hands_passed
   | Helicopter_cards_passed
   | Jeep_shuffled
@@ -61,8 +70,15 @@ type round = {
   lost_tokens : int;  (** Tokens that landed on red in a storm. *)
   steered : Seat.t option;
       (** Who has taken over leading this trick, on a dog sled. *)
-  pending : pending option;
-  tiles : tiles option;
+  pending : pending list;
+      (** What has to be settled before play goes on, in order. *)
+  takers : Seat.t list;  (** Who took on the task, if it isn't shared. *)
+  noted : (Seat.t * Card.t) list;
+      (** Cards drawn before dealing. Only that player may know them. *)
+  target : int option;  (** The guide may not know this. *)
+  answers : Task.answer option list;  (** One for each of the questions. *)
+  hidden : Card.t option;  (** The card nobody has seen. *)
+  guess : Card.t option;  (** What the crew thinks it was. *)
   event : event option;  (** The last thing everyone should be told about. *)
 }
 
@@ -70,6 +86,7 @@ type room = {
   rev : int;  (** Goes up by one with every action. *)
   crew : player list;  (** In seat order. *)
   settings : settings;
+  results : past_round list;  (** Newest first. *)
   round : round option;
 }
 
@@ -79,7 +96,7 @@ type action =
   | Join of player
   | Add_crewmate
   | Deal of { settings : settings; seed : int }
-  | End_round
+  | End_round  (** Without recording a result. *)
   | Play of { seat : Seat.t; card : Card.t }
   | Communicate of {
       seat : Seat.t;
@@ -93,14 +110,13 @@ type action =
       (** The driver takes over leading this trick, or gives it back. *)
   | Choose of { seat : Seat.t; cards : Card.t list; seed : int }
   | Change_reserve of { seat : Seat.t; card : Card.t }
-  | Draw_tiles of {
-      one : Seat.t;
-      other : Seat.t;
-      low : int;
-      high : int;
-      seed : int;
-    }
-  | Clear_tiles
+  | Vote of { seat : Seat.t; willing : bool }
+  | Pick_taker of { seat : Seat.t; taker : Seat.t }
+  | Answer of { seat : Seat.t; question : int; answer : Task.answer }
+  | Guess of Card.t
+  | Finish of { result : int; spaces : int }
+      (** The players have the last word on how many spaces they move. [result]
+          is how many results there were before this one. *)
 
 type error =
   | Room_full
@@ -129,8 +145,13 @@ type error =
   | Communicated_card_must_stay
   | Guide_card_must_stay
   | No_reserve_card
-  | Same_player_twice
-  | Tile_range_too_small
+  | No_such_task
+  | Wrong_takers of int  (** How many the task needs. *)
+  | Not_a_choice
+  | Already_face_up
+  | Task_forbids_communication
+  | Tricks_left
+  | Already_recorded
 
 val create : player -> room
 val apply : room -> action -> (room, error) result
@@ -160,9 +181,6 @@ val usual_leader : round -> Seat.t
 val tricks_won : round -> Seat.t -> int
 val legal_plays : round -> Seat.t -> Card.t list
 
-val winner : play list -> Seat.t
-(** Who wins these plays. Raises [Invalid_argument] on an empty list. *)
-
 val tokens : int
 val tokens_left : round -> int
 
@@ -174,6 +192,38 @@ val machete_trick : settings -> round -> int option
 
 val positions : Card.t list -> Card.t -> position list
 (** The truthful ways to communicate a card from this hand. *)
+
+(** {1 The task} *)
+
+val task : settings -> Task.t option
+(** [None] if the players typed it in. *)
+
+val guide : settings -> round -> Seat.t option
+(** [None] for the one task that is played without a guide. *)
+
+val questions :
+  settings -> round -> (int * Seat.t * Task.question * Task.answer option) list
+(** With their numbers, who they are for, and the answers so far. Empty until
+    the task has been assigned. *)
+
+val open_questions : settings -> round -> (int * Seat.t * Task.question) list
+(** The ones that can be answered now. *)
+
+val possible_answers : round -> Seat.t -> Task.ask -> Task.answer list
+
+val face_up : round -> Card.t option
+(** The card laid open for the task, even if it has been played since. *)
+
+val is_prepared : round -> bool
+(** The task has been assigned and its questions answered. *)
+
+val verdict : settings -> round -> Task.verdict option
+(** What the app makes of the round so far. [None] if it can't tell, because
+    the players typed the task in. *)
+
+val is_decided : settings -> round -> bool
+
+(** {1 Finding cards} *)
 
 type whereabouts = Held_by of Seat.t | Played_by of Seat.t
 

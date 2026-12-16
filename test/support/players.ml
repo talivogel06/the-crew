@@ -38,14 +38,19 @@ let round client =
   | None -> fail "no round is being played"
 
 let set_place client place =
-  let form = (session client).form in
   let fog_size =
     match (place : Game.place) with
     | Space (Fog n) -> string_of_int n
     | Space _ | Special_stage -> "6"
   in
   World.send client
-    (Set_form { settings = { form.settings with place }; fog_size })
+    (Edit_form
+       (fun form ->
+         { form with settings = { form.settings with place }; fog_size }))
+
+(** Type in the task, and pick the players it needs before dealing. *)
+let set_task ?(takers = Seat.all) client task =
+  World.send client (Edit_form (fun form -> { form with task; takers }))
 
 let start world =
   let a = World.client world "a" in
@@ -66,7 +71,7 @@ let join world name code =
   press client "Join Room";
   client
 
-let three_players ?(place = Game.Space Train) seed =
+let three_players ?(place = Game.Space Train) ?(task = "") seed =
   let world = World.create seed in
   let a, code = start world in
   let b = join world "Bo" code in
@@ -75,6 +80,7 @@ let three_players ?(place = Game.Space Train) seed =
   let clients = [ a; b; c ] in
   World.settle world clients;
   set_place a place;
+  set_task a task;
   press a "🃏 Deal Cards & Start Round";
   World.settle world clients;
   (world, clients)
@@ -99,4 +105,9 @@ let try_to_act rng client =
   in
   pick (Page.buttons_starting page "Confirm")
   || pick (Page.buttons_starting page "Swap with")
+  || pick
+       (Page.buttons_starting page Text.vote_yes
+       @ Page.buttons_starting page Text.vote_no)
+  || pick (Page.buttons_starting page (Text.give_to ""))
+  || pick (Page.options page)
   || pick (Page.unselected_cards page)

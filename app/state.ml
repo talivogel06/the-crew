@@ -7,13 +7,18 @@ open Rules
 type place = Local | Online of string  (** The room code. *)
 
 (** The round settings being edited, before they are dealt. *)
-type form = { settings : Game.settings; fog_size : string }
+type form = {
+  settings : Game.settings;  (** Except for the fog size and the task. *)
+  fog_size : string;
+  task : string;  (** Either the number on the card, or what it says. *)
+  takers : Seat.t list;  (** For tasks that pick players before dealing. *)
+}
 
 type modal =
   | Communicate of Card.t option
   | Change_reserve
-  | Tiles of { one : Seat.t; other : Seat.t; low : string; high : string }
   | Last_trick
+  | End_round
 
 type session = {
   id : int;  (** Tells late replies for an earlier room apart from ours. *)
@@ -27,6 +32,8 @@ type session = {
   form : form;
   modal : modal option;
   picks : Card.t list;  (** Cards selected for a special action. *)
+  answer : Task.answer option;  (** Selected, but not confirmed yet. *)
+  spaces : string option;  (** Typed in place of the suggested result. *)
 }
 
 type screen = Lobby of { busy : bool } | In_room of session
@@ -51,18 +58,21 @@ type msg =
   | Joined of string * Sync.outcome
   | Leave
   | View_as of string
-  | Set_form of form
+  | Edit_form of (form -> form)
+      (** Says only what changes. Sending the whole form would undo an earlier
+          edit that the page hasn't been redrawn with yet. *)
   | Open of modal
   | Close
   | Pick of { card : Card.t; limit : int }
       (** Select or deselect a card. Past the limit, the oldest pick goes. *)
+  | Select_answer of Task.answer
+  | Set_spaces of string
   | Act of Game.action
   | Act_randomly of (int -> Game.action)
   | Submitted of int * Sync.outcome
   | Poll of int
   | Polled of int * (Sync.snapshot, Sync.failure) result
   | Release_trick of int * int
-  | Show_error of string
 
 (** Commands, carried out by the browser (or by a test). *)
 type 'msg Vdom.Cmd.t +=
@@ -79,7 +89,41 @@ let form_of_settings (settings : Game.settings) =
     | Space (Fog size) -> string_of_int size
     | Space _ | Special_stage -> "6"
   in
-  { settings; fog_size }
+  { settings; fog_size; task = ""; takers = [] }
+
+(** How many players this task needs before dealing. *)
+let takers_needed (task : Task.t) =
+  match task.assignment with
+  | Before_dealing { players; _ } -> players
+  | Everyone | Volunteer _ -> 0
+
+(** Choose or unchoose a player. Past the limit, the oldest choice goes. *)
+let toggle_taker ~limit seat form =
+  let others = List.filter (fun s -> not (Seat.equal s seat)) form.takers in
+  let takers =
+    if List.mem seat form.takers then others
+    else fst (Random_order.take limit (seat :: others))
+  in
+  { form with takers }
+
+let task_of_form form : Game.task =
+  let typed = String.trim form.task in
+  match int_of_string_opt typed with
+  | None -> Written typed
+  | Some number ->
+      let needed =
+        Option.fold ~none:0 ~some:takers_needed (Task.find number)
+      in
+      let takers, _ = Random_order.take needed form.takers in
+      Numbered { number; takers }
+
+let settings_of_form form : Game.settings =
+  let place : Game.place =
+    match (form.settings.place, int_of_string_opt form.fog_size) with
+    | Space (Fog _), Some size -> Space (Fog size)
+    | place, _ -> place
+  in
+  { form.settings with place; task = task_of_form form }
 
 let init player_id =
   Vdom.return
@@ -133,6 +177,8 @@ let enter model place snapshot =
       form = form_of_settings snapshot.Sync.room.settings;
       modal = None;
       picks = [];
+      answer = None;
+      spaces = None;
     }
   in
   let c =
@@ -160,7 +206,16 @@ let room_changed ~before session =
         if Option.is_none round then form_of_settings after.settings
         else session.form
       in
-      ({ session with held_trick = None; form; modal = None; picks = [] }, [])
+      ( {
+          session with
+          held_trick = None;
+          form;
+          modal = None;
+          picks = [];
+          answer = None;
+          spaces = None;
+        },
+        [] )
 
 let continue ?error ?(c = []) model ~before session =
   let session, more = room_changed ~before session in
@@ -173,7 +228,7 @@ let act model session action =
   | None, Error error ->
       Vdom.return { model with error = Some (Text.error error) }
   | None, Ok after -> (
-      let session = { session with modal = None; picks = [] } in
+      let session = { session with modal = None; picks = []; answer = None } in
       match session.place with
       | Local ->
           let snapshot = { session.snapshot with room = after } in
@@ -271,8 +326,9 @@ let update_session model session msg =
   match msg with
   | Leave ->
       Vdom.return { model with screen = Lobby { busy = false }; error = None }
-  | View_as viewer -> set { session with viewer; modal = None; picks = [] }
-  | Set_form form -> set { session with form }
+  | View_as viewer -> 
+      set { session with viewer; modal = None; picks = []; answer = None }
+  | Edit_form edit -> set { session with form = edit session.form }
   | Open modal -> set { session with modal = Some modal }
   | Close -> set { session with modal = None }
   | Pick { card; limit } ->
@@ -281,6 +337,8 @@ let update_session model session msg =
         else fst (Random_order.take limit (card :: session.picks))
       in
       set { session with picks }
+  | Select_answer answer -> set { session with answer = Some answer }
+  | Set_spaces spaces -> set { session with spaces = Some spaces }
   | Act action -> act model session action
   | Act_randomly action ->
       Vdom.return ~c:[ Random (fun seed -> Act (action seed)) ] model
@@ -308,6 +366,5 @@ let update_session model session msg =
 
 let update model msg =
   match (msg, model.screen) with
-  | Show_error error, _ -> Vdom.return { model with error = Some error }
   | _, Lobby _ -> update_lobby model msg
   | _, In_room session -> update_session model session msg

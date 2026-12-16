@@ -29,7 +29,7 @@ let encode room =
     (`Assoc
       [
         ( "fields",
-          `Assoc [ ("format", text "ocaml-2"); ("state", text state) ] );
+          `Assoc [ ("format", text "ocaml-3"); ("state", text state) ] );
       ])
 
 let parse body = try Some (Yojson.Safe.from_string body) with _ -> None

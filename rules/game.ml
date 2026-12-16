@@ -1,23 +1,25 @@
 type place = Space of Space.t | Special_stage
 [@@deriving eq, show { with_path = false }, yojson]
 
-type settings = {
-  place : place;
-  driver : Seat.t;
-  note : string;
-}
+type task = Numbered of { number : int; takers : Seat.t list } | Written of string
+[@@deriving eq, show { with_path = false }, yojson]
+
+type past_round = { place : place; task : task; spaces : int }
+[@@deriving eq, show { with_path = false }, yojson]
+
+type settings = { place : place; driver : Seat.t; task : task }
 [@@deriving eq, show { with_path = false }, yojson]
 
 let default_settings =
-  { place = Space Train; driver = First; note = "" }
+  { place = Space Train; driver = First; task = Written "" }
 
 type player = { id : string; name : string }
 [@@deriving eq, show { with_path = false }, yojson]
 
-type play = { seat : Seat.t; card : Card.t }
+type play = Trick.play = { seat : Seat.t; card : Card.t }
 [@@deriving eq, show { with_path = false }, yojson]
 
-type trick = { winner : Seat.t; plays : play list }
+type trick = Trick.t = { winner : Seat.t; plays : play list }
 [@@deriving eq, show { with_path = false }, yojson]
 
 type position = Top | Middle | Bottom
@@ -30,14 +32,15 @@ type choice = Reserve_card | Helicopter_card | Jeep_cards
 [@@deriving eq, show { with_path = false }, yojson]
 
 type pending =
+  | Voting of bool option Seat.each
+  | Picking_taker of Seat.t list
+  | Questions
   | Scooter_swap of { holder : Seat.t; offer : (Seat.t * Card.t) option }
   | Choosing of { choice : choice; picks : Card.t list Seat.each }
 [@@deriving eq, show { with_path = false }, yojson]
 
-type tiles = { low : int; high : int; drawn : (Seat.t * int) list }
-[@@deriving eq, show { with_path = false }, yojson]
-
 type event =
+  | Nobody_volunteered
   | Hands_passed
   | Helicopter_cards_passed
   | Jeep_shuffled
@@ -56,8 +59,13 @@ type round = {
   communications : communication list;
   lost_tokens : int;
   steered : Seat.t option;
-  pending : pending option;
-  tiles : tiles option;
+  pending : pending list;
+  takers : Seat.t list;
+  noted : (Seat.t * Card.t) list;
+  target : int option;
+  answers : Task.answer option list;
+  hidden : Card.t option;
+  guess : Card.t option;
   event : event option;
 }
 [@@deriving eq, show { with_path = false }, yojson]
@@ -66,6 +74,7 @@ type room = {
   rev : int;
   crew : player list;
   settings : settings;
+  results : past_round list;
   round : round option;
 }
 [@@deriving eq, show { with_path = false }, yojson]
@@ -87,14 +96,11 @@ type action =
   | Steer of { seat : Seat.t; lead : bool }
   | Choose of { seat : Seat.t; cards : Card.t list; seed : int }
   | Change_reserve of { seat : Seat.t; card : Card.t }
-  | Draw_tiles of {
-      one : Seat.t;
-      other : Seat.t;
-      low : int;
-      high : int;
-      seed : int;
-    }
-  | Clear_tiles
+  | Vote of { seat : Seat.t; willing : bool }
+  | Pick_taker of { seat : Seat.t; taker : Seat.t }
+  | Answer of { seat : Seat.t; question : int; answer : Task.answer }
+  | Guess of Card.t
+  | Finish of { result : int; spaces : int }
 [@@deriving show { with_path = false }]
 
 type error =
@@ -124,8 +130,13 @@ type error =
   | Communicated_card_must_stay
   | Guide_card_must_stay
   | No_reserve_card
-  | Same_player_twice
-  | Tile_range_too_small
+  | No_such_task
+  | Wrong_takers of int
+  | Not_a_choice
+  | Already_face_up
+  | Task_forbids_communication
+  | Tricks_left
+  | Already_recorded
 [@@deriving show { with_path = false }]
 
 let ( let* ) = Result.bind
@@ -134,7 +145,7 @@ let check condition error = if condition then Ok () else Error error
 (* Questions *)
 
 let create player =
-  { rev = 0; crew = [ player ]; settings = default_settings; round = None }
+  { rev = 0; crew = [ player ]; settings = default_settings; results = []; round = None }
 
 let seat_of room id =
   List.find_opt
@@ -150,7 +161,8 @@ let name room seat =
   | None -> "Empty seat"
 
 let total_tricks round =
-  (List.length Card.deck - List.length round.removed) / List.length Seat.all
+  let out = List.length round.removed + List.length (Option.to_list round.hidden) in
+  (List.length Card.deck - out) / List.length Seat.all
 
 let finished round = List.length round.tricks >= total_tricks round
 
@@ -166,7 +178,7 @@ let usual_leader round =
 let leader round = Option.value round.steered ~default:(usual_leader round)
 
 let turn round =
-  if finished round || Option.is_some round.pending then None
+  if finished round || round.pending <> [] then None
   else List.nth_opt (Seat.from (leader round)) (List.length round.table)
 
 let tricks_won round seat =
@@ -189,25 +201,6 @@ let legal_plays round seat =
             in
             match List.filter follows hand with [] -> hand | same -> same))
 
-let winner (plays : play list) =
-  match plays with
-  | [] -> invalid_arg "Game.winner: empty trick"
-  | lead :: rest ->
-      let beats (a : Card.t) (b : Card.t) =
-        match (a.suit, b.suit) with
-        | Helicopter, Helicopter -> a.value > b.value
-        | Helicopter, _ -> true
-        | _, Helicopter -> false
-        | _ -> Card.equal_suit a.suit b.suit && a.value > b.value
-      in
-      let best =
-        List.fold_left
-          (fun (best : play) (play : play) ->
-            if beats play.card best.card then play else best)
-          lead rest
-      in
-      best.seat
-
 let tokens = 3
 
 let tokens_left round =
@@ -225,9 +218,8 @@ let is_bicycle card =
 
 let machete_trick settings round =
   let fails trick =
-    let cards = List.map (fun (p : play) -> p.card) trick.plays in
-    let total = List.fold_left (fun n (c : Card.t) -> n + c.value) 0 cards in
-    List.exists is_machete cards && (total = 15 || total = 16)
+    let total = Trick.total trick in
+    List.exists is_machete (Trick.cards trick) && (total = 15 || total = 16)
   in
   match settings.place with
   | Space Machetes ->
@@ -236,6 +228,112 @@ let machete_trick settings round =
       |> List.find_opt (fun (_, trick) -> fails trick)
       |> Option.map fst
   | Space _ | Special_stage -> None
+
+(* The task *)
+
+let task settings =
+  match settings.task with
+  | Numbered { number; _ } -> Task.find number
+  | Written _ -> None
+
+let guide settings round =
+  match task settings with
+  | Some { removes_card = true; _ } -> None
+  | Some _ | None -> Some round.guide
+
+let questions settings round =
+  let seat (q : Task.question) =
+    Task.seat_of_role ~guide:round.guide ~takers:round.takers q.who
+  in
+  let is_assigned =
+    not
+      (List.exists
+         (function Voting _ | Picking_taker _ -> true | _ -> false)
+         round.pending)
+  in
+  match task settings with
+  | Some task when is_assigned ->
+      List.mapi
+        (fun i q -> (i, seat q, q, List.nth round.answers i))
+        task.questions
+  | Some _ | None -> []
+
+(** Public questions are answered one at a time, in order. Secret ones can be
+    answered together, since nobody learns anything from them. *)
+let open_questions settings round =
+  let rec open_ = function
+    | (_, _, _, Some _) :: rest -> open_ rest
+    | (i, seat, (q : Task.question), None) :: rest ->
+        (i, seat, q) :: (if q.secret then open_secrets rest else [])
+    | [] -> []
+  and open_secrets = function
+    | (_, _, (q : Task.question), _) :: _ when not q.secret -> []
+    | (_, _, _, Some _) :: rest -> open_secrets rest
+    | (i, seat, q, None) :: rest -> (i, seat, q) :: open_secrets rest
+    | [] -> []
+  in
+  match round.pending with
+  | Questions :: _ -> open_ (questions settings round)
+  | _ -> []
+
+let possible_answers round seat (ask : Task.ask) : Task.answer list =
+  let colors = Card.[ Pink; Blue; Green; Yellow ] in
+  let named color = List.mem (Some (Task.Color_is color)) round.answers in
+  match ask with
+  | Number (low, high) ->
+      let high = min high (total_tricks round) in
+      List.init (high - low + 1) (fun i -> Task.Number_is (low + i))
+  | Color -> List.map (fun c -> Task.Color_is c) colors
+  | Unused_color ->
+      List.filter (fun c -> not (named c)) colors
+      |> List.map (fun c -> Task.Color_is c)
+  | Neighbor -> [ Player_is (Seat.left seat); Player_is (Seat.right seat) ]
+  | Own_card -> List.map (fun c -> Task.Card_is c) (hand round seat)
+
+let face_up round =
+  List.find_map
+    (function
+      | Some (Task.Card_is card) -> Some card
+      | Some (Number_is _ | Color_is _ | Player_is _) | None -> None)
+    round.answers
+
+let is_prepared round =
+  let preparing = function
+    | Voting _ | Picking_taker _ | Questions -> true
+    | Scooter_swap _ | Choosing _ -> false
+  in
+  not (List.exists preparing round.pending)
+
+let verdict settings round : Task.verdict option =
+  if Option.is_some (machete_trick settings round) then Some Failed
+  else
+    match task settings with
+    | None -> None
+    | Some _ when not (is_prepared round) -> Some (Undecided { points = None })
+    | Some task -> (
+        let record : Task.record =
+          {
+            guide = round.guide;
+            takers = round.takers;
+            noted = round.noted;
+            target = round.target;
+            answers = List.filter_map Fun.id round.answers;
+            hidden = round.hidden;
+            guess = round.guess;
+            tricks = List.rev round.tricks;
+            total_tricks = total_tricks round;
+          }
+        in
+        match (task.judge record, settings.place) with
+        | Succeeded _, Space Machetes when not (finished round) ->
+            (* A later trick could still go wrong. *)
+            Some (Undecided { points = None })
+        | verdict, _ -> Some verdict)
+
+let is_decided settings round =
+  match verdict settings round with
+  | Some (Succeeded _ | Failed) -> true
+  | Some (Undecided _) | None -> false
 
 let positions hand (card : Card.t) =
   match card.suit with
@@ -299,13 +397,15 @@ let deal_around seat cards =
   in
   hands
 
-let deal_fog size seat cards =
-  let cards = Card.remove Card.guide cards in
-  let guide_hand, cards = Random_order.take size cards in
+(** Whoever has Helicopter 4 starts with an extra card. *)
+let deal_fog ~guided size seat cards =
+  let extra = if guided then [ Card.guide ] else [] in
+  let cards = Card.diff cards extra in
+  let first_hand, cards = Random_order.take size cards in
   let left_hand, cards = Random_order.take size cards in
   let right_hand, draw_pile = Random_order.take size cards in
   let hands =
-    Seat.set no_picks seat (Card.guide :: guide_hand) |> fun hands ->
+    Seat.set no_picks seat (extra @ first_hand) |> fun hands ->
     Seat.set hands (Seat.left seat) left_hand |> fun hands ->
     Seat.set hands (Seat.right seat) right_hand
   in
@@ -313,7 +413,65 @@ let deal_fog size seat cards =
 
 let clamp low high n = max low (min high n)
 
-let deal settings seed =
+(** The color cards that some players drew before the deal, and must win. *)
+let draw_notes (task : Task.t option) takers cards =
+  match task with
+  | Some { assignment = Before_dealing { cards = each; _ }; _ } ->
+      let seats = List.concat_map (fun s -> List.init each (fun _ -> s)) takers in
+      let is_color (card : Card.t) = card.suit <> Helicopter in
+      let drawn, _ =
+        Random_order.take (List.length seats) (List.filter is_color cards)
+      in
+      List.combine seats drawn
+  | Some { assignment = Everyone | Volunteer _; _ } | None -> []
+
+(** The sum of two different tokens, numbered from 1. *)
+let draw_target (task : Task.t option) seed =
+  let sum highest =
+    let tokens = List.init highest (fun i -> i + 1) in
+    let drawn, _ = Random_order.take 2 (Random_order.shuffle seed tokens) in
+    List.fold_left ( + ) 0 drawn
+  in
+  Option.map sum (Option.bind task (fun t -> t.highest_token))
+
+(** Everything to settle before the first trick, in order. *)
+let preparation place (task : Task.t option) ~guide ~holder =
+  let voting =
+    match task with
+    | Some { assignment = Volunteer { guide_allowed }; _ } ->
+        let vote seat =
+          if Seat.equal seat guide && not guide_allowed then Some false
+          else None
+        in
+        [ Voting (Seat.init vote) ]
+    | Some { assignment = Everyone | Before_dealing _; _ } | None -> []
+  in
+  let questions =
+    match task with
+    | None | Some { questions = []; _ } -> []
+    | Some _ -> [ Questions ]
+  in
+  let space =
+    match place with
+    | Space Scooter ->
+        Option.to_list (holder Card.scooter)
+        |> List.map (fun holder -> Scooter_swap { holder; offer = None })
+    | Space Paragliding ->
+        [ Choosing { choice = Reserve_card; picks = no_picks } ]
+    | Space _ | Special_stage -> []
+  in
+  voting @ questions @ space
+
+let rec deal settings seed =
+  let task = task settings in
+  let removes_card, redeals, questions =
+    match task with
+    | Some t ->
+        ( t.removes_card,
+          t.redeal_if_guide_has_all_helicopters,
+          List.length t.questions )
+    | None -> (false, false, 0)
+  in
   let cards = Random_order.shuffle seed Card.deck in
   let first =
     match Random_order.shuffle (seed lxor 0x2a5a680) Seat.all with
@@ -323,46 +481,67 @@ let deal settings seed =
   let removed, cards =
     match settings.place with
     | Special_stage ->
+        (* A card removed unseen is one of the seven, so hands stay even. *)
+        let count = if removes_card then 6 else 7 in
         let removed, _ =
-          Random_order.take 7 (Card.remove Card.guide cards)
+          Random_order.take count (Card.remove Card.guide cards)
         in
         (removed, Card.diff cards removed)
     | Space _ -> ([], cards)
   in
+  let hidden, cards =
+    match cards with
+    | card :: rest when removes_card -> (Some card, rest)
+    | _ -> (None, cards)
+  in
   let hands, draw_pile =
     match settings.place with
-    | Space (Fog size) -> deal_fog (clamp 1 12 size) first cards
+    | Space (Fog size) ->
+        deal_fog ~guided:(not removes_card) (clamp 1 12 size) first cards
     | Space _ | Special_stage -> (deal_around first cards, [])
   in
   let hands = Seat.init (fun seat -> Card.sort (Seat.get hands seat)) in
   let holder card =
     List.find_opt (fun seat -> Card.mem card (Seat.get hands seat)) Seat.all
   in
-  let pending =
-    match settings.place with
-    | Space Scooter ->
-        Option.map
-          (fun holder -> Scooter_swap { holder; offer = None })
-          (holder Card.scooter)
-    | Space Paragliding ->
-        Some (Choosing { choice = Reserve_card; picks = no_picks })
-    | Space _ | Special_stage -> None
+  let guide =
+    if removes_card then first
+    else Option.value (holder Card.guide) ~default:first
   in
-  {
-    guide = Option.value (holder Card.guide) ~default:first;
-    hands;
-    reserves = Seat.init (fun _ -> None);
-    removed = Card.sort removed;
-    draw_pile;
-    table = [];
-    tricks = [];
-    communications = [];
-    lost_tokens = 0;
-    steered = None;
-    pending;
-    tiles = None;
-    event = None;
-  }
+  let takers =
+    match settings.task with
+    | Numbered { takers; _ } -> takers
+    | Written _ -> []
+  in
+  let helicopters =
+    List.filter
+      (fun (card : Card.t) -> Card.equal_suit card.suit Helicopter)
+      (Seat.get hands guide)
+  in
+  if redeals && List.length helicopters = 4 then deal settings (seed + 1)
+  else
+    {
+      guide;
+      hands;
+      reserves = Seat.init (fun _ -> None);
+      removed = Card.sort removed;
+      draw_pile;
+      table = [];
+      tricks = [];
+      communications = [];
+      lost_tokens = 0;
+      steered = None;
+      pending = preparation settings.place task ~guide ~holder;
+      takers;
+      noted =
+        draw_notes task takers
+          (Random_order.shuffle (seed lxor 0x93b322d) (Card.diff Card.deck removed));
+      target = draw_target task (seed lxor 0xf0e61e0);
+      answers = List.init questions (fun _ -> None);
+      hidden;
+      guess = None;
+      event = None;
+    }
 
 (* Moving cards between hands *)
 
@@ -404,7 +583,7 @@ let complete_trick place round =
     {
       round with
       table = [];
-      tricks = { winner = winner plays; plays } :: round.tricks;
+      tricks = Trick.of_plays plays :: round.tricks;
       steered = None;
       event = None;
     }
@@ -423,13 +602,11 @@ let complete_trick place round =
     | Space Helicopter
       when played (fun card -> Card.equal_suit card.suit Helicopter) ->
         let pending =
-          Some (Choosing { choice = Helicopter_card; picks = no_picks })
+          [ Choosing { choice = Helicopter_card; picks = no_picks } ]
         in
         { round with pending }
     | Space Jeep when List.length round.tricks = 3 ->
-        let pending =
-          Some (Choosing { choice = Jeep_cards; picks = no_picks })
-        in
+        let pending = [ Choosing { choice = Jeep_cards; picks = no_picks } ] in
         { round with pending }
     | Space _ | Special_stage -> round
 
@@ -437,7 +614,7 @@ let complete_trick place round =
 
 let check_playing round =
   let* () = check (not (finished round)) Round_over in
-  check (Option.is_none round.pending) Special_action_pending
+  check (round.pending = []) Special_action_pending
 
 let check_between_tricks round =
   let* () = check_playing round in
@@ -469,8 +646,20 @@ let play settings round seat card =
   if List.length round.table < List.length Seat.all then Ok round
   else Ok (complete_trick settings.place round)
 
+let task_lets_communicate settings round seat =
+  let is_taker = List.exists (Seat.equal seat) round.takers in
+  let is_guide = Seat.equal seat round.guide in
+  match task settings with
+  | None | Some { talkers = Anyone; _ } -> true
+  | Some { talkers = Only_guide; _ } -> is_guide
+  | Some { talkers = All_but_guide; _ } -> not is_guide
+  | Some { talkers = All_but_taker; _ } -> not is_taker
+
 let may_communicate settings round seat =
   let* () = check_between_tricks round in
+  let* () =
+    check (task_lets_communicate settings round seat) Task_forbids_communication
+  in
   let* () = check (tokens_left round > 0) No_tokens_left in
   match settings.place with
   | Space Paragliding -> Error No_communication_here
@@ -487,6 +676,9 @@ let communicate settings round seat (card : Card.t) position seed =
       Helicopters_cannot_be_communicated
   in
   let* () = check (not (is_communicated round card)) Already_communicated in
+  let* () =
+    check (not (Option.equal Card.equal (face_up round) (Some card))) Already_face_up
+  in
   let* () =
     check
       (List.mem position (positions (hand round seat) card))
@@ -534,32 +726,35 @@ let check_swappable round seat card =
 
 let offer_swap round seat target card =
   match round.pending with
-  | Some (Scooter_swap { holder; offer = None }) ->
+  | Scooter_swap { holder; offer = None } :: rest ->
       let* () = check (Seat.equal holder seat) Not_your_turn in
       let* () = check (not (Seat.equal seat target)) Cannot_swap_with_yourself in
       let* () = check_swappable round seat card in
       let offer = Some (target, card) in
-      Ok { round with pending = Some (Scooter_swap { holder; offer }) }
-  | Some (Scooter_swap { offer = Some _; _ }) -> Error Already_chosen
-  | Some (Choosing _) | None -> Error No_special_action
+      Ok { round with pending = Scooter_swap { holder; offer } :: rest }
+  | Scooter_swap { offer = Some _; _ } :: _ -> Error Already_chosen
+  | (Choosing _ | Voting _ | Picking_taker _ | Questions) :: _ | [] ->
+      Error No_special_action
 
 let return_swap round seat card =
   match round.pending with
-  | Some (Scooter_swap { holder; offer = Some (target, offered) }) ->
+  | Scooter_swap { holder; offer = Some (target, offered) } :: rest ->
       let* () = check (Seat.equal target seat) Not_your_turn in
       let* () = check_swappable round seat card in
       Ok
         {
           round with
           hands = exchange round.hands (holder, offered) (target, card);
-          pending = None;
+          pending = rest;
           event = Some (Scooter_swapped (holder, target));
         }
-  | Some (Scooter_swap { offer = None; _ } | Choosing _) | None ->
+  | ( Scooter_swap { offer = None; _ }
+    | Choosing _ | Voting _ | Picking_taker _ | Questions )
+    :: _
+  | [] ->
       Error No_special_action
 
 let resolve_choice round choice picks seed =
-  let round = { round with pending = None } in
   match choice with
   | Reserve_card ->
       {
@@ -585,8 +780,9 @@ let resolve_choice round choice picks seed =
 
 let choose round seat cards seed =
   match round.pending with
-  | None | Some (Scooter_swap _) -> Error No_special_action
-  | Some (Choosing { choice; picks }) ->
+  | (Scooter_swap _ | Voting _ | Picking_taker _ | Questions) :: _ | [] ->
+      Error No_special_action
+  | Choosing { choice; picks } :: rest ->
       let* () = check (Seat.get picks seat = []) Already_chosen in
       let wanted = cards_to_choose choice in
       let cards = List.sort_uniq Card.compare cards in
@@ -603,8 +799,8 @@ let choose round seat cards seed =
       in
       let picks = Seat.set picks seat cards in
       if Seat.for_all (fun picked -> picked <> []) picks then
-        Ok (resolve_choice round choice picks seed)
-      else Ok { round with pending = Some (Choosing { choice; picks }) }
+        Ok (resolve_choice { round with pending = rest } choice picks seed)
+      else Ok { round with pending = Choosing { choice; picks } :: rest }
 
 let change_reserve round seat card =
   let* () = check_between_tricks round in
@@ -623,15 +819,103 @@ let change_reserve round seat card =
           reserves = Seat.set round.reserves seat (Some card);
         }
 
-let draw_tiles round one other low high seed =
-  let* () = check (not (Seat.equal one other)) Same_player_twice in
-  let* () = check (low < high && high - low < 1000) Tile_range_too_small in
-  let numbers = List.init (high - low + 1) (fun i -> low + i) in
-  match Random_order.shuffle seed numbers with
-  | a :: b :: _ ->
-      Ok
-        { round with tiles = Some { low; high; drawn = [ (one, a); (other, b) ] } }
-  | _ -> Error Tile_range_too_small
+(* Preparing and finishing a task *)
+
+(** Once everyone has voted, a lone volunteer gets the task, the guide picks
+    between several, and if there are none then everyone votes again. *)
+let vote settings round seat willing =
+  match round.pending with
+  | Voting votes :: rest -> (
+      let* () = check (Seat.get votes seat = None) Already_chosen in
+      let votes = Seat.set votes seat (Some willing) in
+      let volunteers =
+        List.filter (fun s -> Seat.get votes s = Some true) Seat.all
+      in
+      let round = { round with event = None } in
+      if not (Seat.for_all Option.is_some votes) then
+        Ok { round with pending = Voting votes :: rest }
+      else
+        match volunteers with
+        | [ taker ] -> Ok { round with takers = [ taker ]; pending = rest }
+        | _ :: _ ->
+            Ok { round with pending = Picking_taker volunteers :: rest }
+        | [] ->
+            let again =
+              preparation settings.place (task settings) ~guide:round.guide
+                ~holder:(fun _ -> None)
+              |> List.filter (function Voting _ -> true | _ -> false)
+            in
+            Ok
+              {
+                round with
+                pending = again @ rest;
+                event = Some Nobody_volunteered;
+              })
+  | (Scooter_swap _ | Choosing _ | Picking_taker _ | Questions) :: _ | [] ->
+      Error No_special_action
+
+let pick_taker round seat taker =
+  match round.pending with
+  | Picking_taker volunteers :: rest ->
+      let* () = check (Seat.equal seat round.guide) Not_your_turn in
+      let* () = check (List.mem taker volunteers) Not_a_choice in
+      Ok { round with takers = [ taker ]; pending = rest }
+  | (Scooter_swap _ | Choosing _ | Voting _ | Questions) :: _ | [] ->
+      Error No_special_action
+
+let answer settings round seat question answer =
+  match
+    ( round.pending,
+      List.find_opt (fun (i, _, _) -> i = question) (open_questions settings round) )
+  with
+  | Questions :: rest, Some (_, asked, q) ->
+      let* () = check (Seat.equal asked seat) Not_your_turn in
+      let* () =
+        check (List.mem answer (possible_answers round seat q.ask)) Not_a_choice
+      in
+      let answers =
+        List.mapi
+          (fun i old -> if i = question then Some answer else old)
+          round.answers
+      in
+      let pending =
+        if List.for_all Option.is_some answers then rest else round.pending
+      in
+      Ok { round with answers; pending }
+  | Questions :: _, None -> Error Already_chosen
+  | _ -> Error No_special_action
+
+let guess round card =
+  let* () = check (Option.is_some round.hidden) No_special_action in
+  let* () = check (finished round) Tricks_left in
+  let* () = check (Option.is_none round.guess) Already_chosen in
+  Ok { round with guess = Some card }
+
+let check_task task =
+  match task with
+  | Written _ -> Ok ()
+  | Numbered { number; takers } -> (
+      match Task.find number with
+      | None -> Error No_such_task
+      | Some task ->
+          let wanted =
+            match task.assignment with
+            | Before_dealing { players; _ } -> players
+            | Everyone | Volunteer _ -> 0
+          in
+          let distinct = List.sort_uniq compare takers in
+          check
+            (List.length takers = wanted && List.length distinct = wanted)
+            (Wrong_takers wanted))
+
+(** [result] counts the results so far, so that two players recording the same
+    round can't record it twice, even if the next round has begun. *)
+let finish room result spaces =
+  let* () = check (result = List.length room.results) Already_recorded in
+  let* () = check (Option.is_some room.round) No_round in
+  let { place; task; _ } = room.settings in
+  let results = { place; task; spaces = max 0 spaces } :: room.results in
+  Ok { room with results; round = None }
 
 (* Rooms *)
 
@@ -662,9 +946,10 @@ let apply room action =
             (List.length room.crew = List.length Seat.all)
             Needs_three_players
         in
+        let* () = check_task settings.task in
         Ok { room with settings; round = Some (deal settings seed) }
     | End_round ->
-        (* Fine to repeat, since several people may click "New Round". *)
+        (* Fine to repeat, since several people may click "Throw Away". *)
         Ok { room with round = None }
     | Play { seat; card } ->
         in_round (fun round -> play room.settings round seat card)
@@ -681,8 +966,13 @@ let apply room action =
         in_round (fun round -> choose round seat cards seed)
     | Change_reserve { seat; card } ->
         in_round (fun round -> change_reserve round seat card)
-    | Draw_tiles { one; other; low; high; seed } ->
-        in_round (fun round -> draw_tiles round one other low high seed)
-    | Clear_tiles -> in_round (fun round -> Ok { round with tiles = None })
+    | Vote { seat; willing } ->
+        in_round (fun round -> vote room.settings round seat willing)
+    | Pick_taker { seat; taker } ->
+        in_round (fun round -> pick_taker round seat taker)
+    | Answer { seat; question; answer = given } ->
+        in_round (fun round -> answer room.settings round seat question given)
+    | Guess card -> in_round (fun round -> guess round card)
+    | Finish { result; spaces } -> finish room result spaces
   in
   Ok { room with rev = room.rev + 1 }

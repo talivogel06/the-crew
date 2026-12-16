@@ -23,7 +23,7 @@ let suit_symbol : Card.suit -> string = function
 
 let card_picture (card : Card.t) =
   match Card.symbol card with
-  | Some Scooter -> "🛴"
+  | Some Scooter -> "🛵"
   | Some Skis -> "🎿"
   | Some Bicycle -> "🚲"
   | Some Machete -> "🗡️"
@@ -48,30 +48,105 @@ let position_meaning : Game.position -> string = function
 
 (* Rounds *)
 
-let mode_option : Game.mode -> string = function
-  | Standard -> "Standard Round (40 cards: 14 / 13 / 13 deal)"
-  | Small_deck -> "Special Stage (Remove 7 non-Heli-4 cards → 11 each)"
-  | Fog _ -> "In the Fog (Deal X cards + Guide +1; draw 1 after each trick)"
-  | Scooter ->
-      "Scooter Space (Blue 1 holder secretly swaps 1 card before Trick 1)"
-  | Helicopter_pass ->
-      "Helicopter Space (Whenever a Helicopter is played, pass 1 card left)"
-  | Skis -> "Skis Space (When Blue 7 is played, pass entire hand left)"
-  | Jeep ->
-      "Jeep Space (After Trick 3, put 2 cards in middle, shuffle & draw 2)"
-  | Paragliding ->
-      "Paragliding Space (1 face-down reserve card; swap before tricks, play \
-       last)"
+let space_picture : Space.t -> string = function
+  | Train -> "🚂"
+  | On_foot -> "🥾"
+  | Paragliding -> "🪂"
+  | Skis -> "🎿"
+  | Scooter -> "🛵"
+  | Bicycle -> "🚲"
+  | Helicopter -> "🚁"
+  | Fog _ -> "🌫️"
+  | Storm -> "⛈️"
+  | Donkey -> "🫏"
+  | Jeep -> "🚙"
+  | Machetes -> "🗡️"
+  | Dog_sled -> "🛷"
+  | Cable_car -> "🚡"
+  | Ice -> "🧊"
+  | Cracked_ice -> "🕳️"
 
-let mode_badge : Game.mode -> string = function
-  | Standard -> "Standard Round (40 Cards)"
-  | Small_deck -> "Special Stage (33 Cards • 7 Removed)"
-  | Fog _ -> "In the Fog"
-  | Scooter -> "Scooter Space (Blue 1 Swap)"
-  | Helicopter_pass -> "Helicopter Space (Pass 1 Left on Heli)"
-  | Skis -> "Skis Space (Blue 7 Pass Hand Left)"
-  | Jeep -> "Jeep Space (2-Card Pool After Trick 3)"
-  | Paragliding -> "Paragliding Space (Face-Down Reserve)"
+let space_name : Space.t -> string = function
+  | Train -> "Train"
+  | On_foot -> "On Foot"
+  | Paragliding -> "Paragliding"
+  | Skis -> "Skis"
+  | Scooter -> "Scooter"
+  | Bicycle -> "Bicycle"
+  | Helicopter -> "Helicopter"
+  | Fog _ -> "Fog"
+  | Storm -> "Storm"
+  | Donkey -> "Donkey"
+  | Jeep -> "Jeep"
+  | Machetes -> "Machetes"
+  | Dog_sled -> "Dog Sled"
+  | Cable_car -> "Cable Car"
+  | Ice -> "Ice"
+  | Cracked_ice -> "Cracked Ice"
+
+let space_rule : Space.t -> string = function
+  | Train -> "No special rules."
+  | On_foot ->
+      "You must choose the task with the lower difficulty. Special and random \
+       tasks count as 3."
+  | Paragliding ->
+      "Everyone puts 1 card face down, to be played in the final trick. You \
+       can change yours before any trick. No communication."
+  | Skis ->
+      "After a trick with the skis (Blue 7), everyone passes their whole hand \
+       to the left."
+  | Scooter ->
+      "Before the first trick, whoever has the scooter (Blue 1) picks another \
+       player, and they secretly swap 1 card each."
+  | Bicycle -> "You can't communicate while you hold a card with a bicycle."
+  | Helicopter ->
+      "After a trick with a helicopter, everyone secretly passes 1 card to \
+       the left."
+  | Fog size ->
+      Printf.sprintf
+        "You start with only %d cards (the guide has 1 more) and draw 1 after \
+         each trick."
+        size
+  | Storm ->
+      "Communicating flips a token. If it lands on red, you can't \
+       communicate and the token is lost."
+  | Donkey -> "The time marker moves 2 spaces after this task instead of 1."
+  | Jeep ->
+      "After trick 3, everyone puts 2 cards in the middle. They are shuffled \
+       and dealt back."
+  | Machetes ->
+      "The task fails if a trick containing a machete adds up to 15 or 16."
+  | Dog_sled ->
+      "One player steers: they choose the task, allow or refuse any \
+       communication, and may lead any trick."
+  | Cable_car ->
+      "If the task fails, the crew goes back to the stage's first cable car \
+       space."
+  | Ice -> "If the task fails, the crew moves 1 space back."
+  | Cracked_ice ->
+      "If the task succeeds, the crew moves backwards instead of forwards."
+
+let place_picture : Game.place -> string = function
+  | Space space -> space_picture space
+  | Special_stage -> "⭐"
+
+let place_name : Game.place -> string = function
+  | Space space -> space_name space
+  | Special_stage -> "Special Stage"
+
+let place_rule : Game.place -> string = function
+  | Space space -> space_rule space
+  | Special_stage ->
+      "7 cards are removed, so everyone gets 11. For stages 19 and 20, choose \
+       Train instead: they use the full deck."
+
+let machetes_failed trick =
+  Printf.sprintf
+    "🗡️ Trick %d had a machete and added up to 15 or 16, so the task has \
+     failed."
+    trick
+
+let steering ~driver = driver ^ " is steering the dog sled."
 
 let choice : Game.choice -> string = function
   | Reserve_card ->
@@ -82,12 +157,17 @@ let choice : Game.choice -> string = function
   | Jeep_cards ->
       "🚙 Choose 2 cards for the Jeep. All 6 are shuffled and dealt back."
 
-let scooter_yours =
-  "🛴 You hold the Scooter (Blue 1). Choose a card, then who to swap it with. \
-   You get a random card back. Helicopter 4 cannot be exchanged."
+let scooter_offer =
+  "🛵 You have the scooter (Blue 1). Choose a card, then who to swap it with. \
+   They will choose which card to give you."
 
-let scooter_theirs name =
-  Printf.sprintf "🛴 %s holds the Scooter (Blue 1) and is swapping a card." name
+let scooter_return name =
+  Printf.sprintf
+    "🛵 %s has the scooter and is swapping a card with you. Choose a card to \
+     give back."
+    name
+
+let scooter_waiting name = Printf.sprintf "🛵 Waiting for %s to choose..." name
 
 let waiting_for names =
   Printf.sprintf "Waiting for %s to choose..." (String.concat " and " names)
@@ -98,9 +178,10 @@ let event name : Game.event -> string = function
   | Helicopter_cards_passed -> "🚁 Everyone passed 1 card to the left."
   | Jeep_shuffled -> "🚙 Jeep shuffle complete! Everyone got 2 cards back."
   | Scooter_swapped (a, b) ->
-      Printf.sprintf "🛴 %s and %s swapped a card." (name a) (name b)
-  | Cards_swapped (a, b) ->
-      Printf.sprintf "⇄ %s and %s swapped a card." (name a) (name b)
+      Printf.sprintf "🛵 %s and %s swapped a card." (name a) (name b)
+  | Communication_failed seat ->
+      Printf.sprintf
+        "⛈️ %s tried to communicate, but the token landed on red." (name seat)
 
 let round_complete tricks =
   Printf.sprintf
@@ -137,12 +218,14 @@ let error : Game.error -> string = function
   | Already_communicated -> "That card has already been communicated."
   | No_tokens_left ->
       "All 3 shared communication tokens have been used this round."
-  | Swaps_disabled -> "Card swaps are disabled for this round."
+  | No_communication_here -> "You can't communicate while paragliding."
+  | Holding_bicycle ->
+      "You can't communicate while you hold a card with a bicycle."
+  | Not_the_driver -> "Only the player steering the dog sled can do that."
   | Cannot_swap_with_yourself -> "Choose another crew member."
   | Communicated_card_must_stay ->
       "Communicated cards have to stay in your hand."
   | Guide_card_must_stay -> "Helicopter 4 cannot be exchanged."
-  | Nothing_to_swap -> "They have no card that can be swapped."
   | No_reserve_card -> "You have no reserve card to change."
   | Same_player_twice -> "Choose two different crew members."
   | Tile_range_too_small ->

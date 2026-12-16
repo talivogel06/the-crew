@@ -1,18 +1,13 @@
-(** The game always has exactly three seats, so they are a variant rather than
-    an integer: there is no such thing as an out-of-range seat. *)
-
 type t = First | Second | Third [@@deriving eq, show { with_path = false }, yojson]
 
 let all = [ First; Second; Third ]
 let left = function First -> Second | Second -> Third | Third -> First
 let right seat = left (left seat)
 
-(** The three seats in turn order, starting from [seat]. *)
 let from seat = [ seat; left seat; right seat ]
 
 let index = function First -> 0 | Second -> 1 | Third -> 2
 
-(** One value for each seat, such as a hand or a pending choice. *)
 type 'a each = { first : 'a; second : 'a; third : 'a }
 [@@deriving eq, show { with_path = false }, yojson]
 

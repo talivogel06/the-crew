@@ -3,21 +3,14 @@
 
 (** {1 Setup} *)
 
-type mode =
-  | Standard
-  | Small_deck  (** Remove 7 cards (never Helicopter 4): 11 each. *)
-  | Fog of int  (** Deal this many, then draw one after each trick. *)
-  | Scooter  (** The Blue 1 holder swaps a card before the first trick. *)
-  | Helicopter_pass  (** After a trick with a Helicopter, pass a card left. *)
-  | Skis  (** After a trick with Blue 7, pass your whole hand left. *)
-  | Jeep  (** After trick 3, pool two cards each, shuffle, and redeal. *)
-  | Paragliding  (** Set a card aside, to be played in the final trick. *)
+type place =
+  | Space of Space.t
+  | Special_stage  (** Remove 7 cards (never Helicopter 4): 11 each. *)
 
 type settings = {
-  mode : mode;
+  place : place;
+  driver : Seat.t;  (** Who steers, if this is a dog sled. *)
   note : string;
-  allow_swaps : bool;
-  strict_communication : bool;
 }
 
 val default_settings : settings
@@ -37,7 +30,9 @@ type communication = { card : Card.t; position : position }
 type choice = Reserve_card | Helicopter_card | Jeep_cards
 
 type pending =
-  | Scooter_swap of Seat.t
+  | Scooter_swap of { holder : Seat.t; offer : (Seat.t * Card.t) option }
+      (** First the holder of the scooter picks a player and a card, and then
+          that player picks a card to give back. *)
   | Choosing of { choice : choice; picks : Card.t list Seat.each }
       (** Everyone picks; nothing moves until the last pick is in. *)
 
@@ -52,7 +47,7 @@ type event =
   | Helicopter_cards_passed
   | Jeep_shuffled
   | Scooter_swapped of Seat.t * Seat.t
-  | Cards_swapped of Seat.t * Seat.t
+  | Communication_failed of Seat.t  (** The token landed on red. *)
 
 type round = {
   guide : Seat.t;
@@ -63,6 +58,9 @@ type round = {
   table : play list;  (** The current trick, in the order played. *)
   tricks : trick list;  (** Completed tricks, newest first. *)
   communications : communication list;  (** Oldest first. *)
+  lost_tokens : int;  (** Tokens that landed on red in a storm. *)
+  steered : Seat.t option;
+      (** Who has taken over leading this trick, on a dog sled. *)
   pending : pending option;
   tiles : tiles option;
   event : event option;  (** The last thing everyone should be told about. *)
@@ -83,15 +81,16 @@ type action =
   | Deal of { settings : settings; seed : int }
   | End_round
   | Play of { seat : Seat.t; card : Card.t }
-  | Communicate of { seat : Seat.t; card : Card.t; position : position }
-  | Swap of { seat : Seat.t; target : Seat.t; card : Card.t; seed : int }
-      (** Trade [card] for a random one of [target]'s. *)
-  | Swap_for_scooter of {
+  | Communicate of {
       seat : Seat.t;
-      target : Seat.t;
       card : Card.t;
-      seed : int;
+      position : position;
+      seed : int;  (** For flipping the token in a storm. *)
     }
+  | Offer_swap of { seat : Seat.t; target : Seat.t; card : Card.t }
+  | Return_swap of { seat : Seat.t; card : Card.t }
+  | Steer of { seat : Seat.t; lead : bool }
+      (** The driver takes over leading this trick, or gives it back. *)
   | Choose of { seat : Seat.t; cards : Card.t list; seed : int }
   | Change_reserve of { seat : Seat.t; card : Card.t }
   | Draw_tiles of {
@@ -123,11 +122,12 @@ type error =
   | Not_highest_lowest_or_only
   | Already_communicated
   | No_tokens_left
-  | Swaps_disabled
+  | No_communication_here
+  | Holding_bicycle
+  | Not_the_driver
   | Cannot_swap_with_yourself
   | Communicated_card_must_stay
   | Guide_card_must_stay
-  | Nothing_to_swap
   | No_reserve_card
   | Same_player_twice
   | Tile_range_too_small
@@ -154,6 +154,9 @@ val turn : round -> Seat.t option
 (** [None] when nobody can play a card: the round is over or an action is
     pending. *)
 
+val usual_leader : round -> Seat.t
+(** Who leads this trick unless the dog sled's driver takes over. *)
+
 val tricks_won : round -> Seat.t -> int
 val legal_plays : round -> Seat.t -> Card.t list
 
@@ -163,6 +166,12 @@ val winner : play list -> Seat.t
 val tokens : int
 val tokens_left : round -> int
 
+val may_communicate : settings -> round -> Seat.t -> (unit, error) result
+(** Whether this seat may communicate now, or why not. *)
+
+val machete_trick : settings -> round -> int option
+(** The number of the first trick that fails the task, on a machete space. *)
+
 val positions : Card.t list -> Card.t -> position list
 (** The truthful ways to communicate a card from this hand. *)
 
@@ -170,9 +179,6 @@ type whereabouts = Held_by of Seat.t | Played_by of Seat.t
 
 val whereabouts : round -> Card.t -> whereabouts option
 val is_communicated : round -> Card.t -> bool
-
-val swappable : round -> Seat.t -> Card.t list
-(** Cards that may leave this hand in a swap. *)
 
 val cards_to_choose : choice -> int
 
@@ -184,7 +190,7 @@ val choosable : round -> choice -> Seat.t -> Card.t list
 
 val equal_room : room -> room -> bool
 val show_room : room -> string
-val show_mode : mode -> string
+val show_place : place -> string
 val show_action : action -> string
 val show_error : error -> string
 val room_to_yojson : room -> Yojson.Safe.t

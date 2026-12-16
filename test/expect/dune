@@ -1,0 +1,6 @@
+(library
+ (name expect_tests)
+ (inline_tests)
+ (preprocess
+  (pps ppx_expect))
+ (libraries rules app support))

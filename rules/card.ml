@@ -4,7 +4,24 @@ type suit = Pink | Blue | Green | Yellow | Helicopter
 type t = { suit : suit; value : int }
 [@@deriving eq, ord, show { with_path = false }, yojson]
 
-(** Stage-space symbols printed on some of the cards. *)
+let highest = function Pink | Blue | Green | Yellow -> 9 | Helicopter -> 4
+
+let make suit value =
+  if 1 <= value && value <= highest suit then Some { suit; value } else None
+
+let of_yojson json =
+  Result.bind (of_yojson json) (fun { suit; value } ->
+      Option.to_result ~none:"Card.t: no such card" (make suit value))
+
+let deck =
+  List.concat_map
+    (fun suit -> List.init (highest suit) (fun i -> { suit; value = i + 1 }))
+    [ Pink; Blue; Green; Yellow; Helicopter ]
+
+let guide = { suit = Helicopter; value = 4 }
+let scooter = { suit = Blue; value = 1 }
+let skis = { suit = Blue; value = 7 }
+
 type symbol = Scooter | Skis | Bicycle | Machete
 
 let symbol card =
@@ -14,17 +31,6 @@ let symbol card =
   | Yellow, (1 | 3 | 6) | Green, (5 | 9) | Blue, 4 -> Some Bicycle
   | Yellow, (5 | 8) | Blue, 3 | Green, (4 | 6) | Pink, (2 | 7) -> Some Machete
   | (Pink | Blue | Green | Yellow | Helicopter), _ -> None
-
-(** Whoever is dealt this card is the guide and leads the first trick. *)
-let guide = { suit = Helicopter; value = 4 }
-
-let scooter = { suit = Blue; value = 1 }
-let skis = { suit = Blue; value = 7 }
-
-let deck =
-  let run suit highest = List.init highest (fun i -> { suit; value = i + 1 }) in
-  List.concat_map (fun suit -> run suit 9) [ Pink; Blue; Green; Yellow ]
-  @ run Helicopter 4
 
 let sort = List.sort compare
 let mem card cards = List.exists (equal card) cards

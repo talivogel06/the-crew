@@ -1,0 +1,3 @@
+(library
+ (name support)
+ (libraries rules sync app vdom.base str yojson))

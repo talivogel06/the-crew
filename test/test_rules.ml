@@ -20,7 +20,7 @@ let full_room =
   let room = apply room (Join { id = "b"; name = "Bo" }) in
   apply room (Join { id = "c"; name = "Cy" })
 
-let settings mode = { Game.default_settings with mode }
+let settings place = { Game.default_settings with place }
 let deal ?(settings = Game.default_settings) seed =
   apply full_room (Deal { settings; seed })
 
@@ -35,7 +35,10 @@ let rig ?(guide = Seat.First) (room : Game.room) first second third =
   let hands = { Seat.first; second; third } in
   { room with round = Some { (round room) with hands; guide } }
 
-let c suit value : Card.t = { suit; value }
+let c suit value =
+  match Card.make suit value with
+  | Some card -> card
+  | None -> Alcotest.failf "no such card: %s %d" (Card.show_suit suit) value
 
 (** Every card in play, wherever it is. *)
 let all_cards (r : Game.round) =
@@ -53,10 +56,16 @@ let pick rng list = List.nth list (Random.State.int rng (List.length list))
 let random_action rng (r : Game.round) : Game.action option =
   let seed = Random.State.bits rng in
   match r.pending with
-  | Some (Scooter_swap seat) ->
-      let cards = Card.remove Card.guide (Seat.get r.hands seat) in
-      let target = pick rng [ Seat.left seat; Seat.right seat ] in
-      Some (Swap_for_scooter { seat; target; card = pick rng cards; seed })
+  | Some (Scooter_swap { holder = seat; offer }) ->
+      let card seat =
+        pick rng (Card.remove Card.guide (Seat.get r.hands seat))
+      in
+      Some
+        (match offer with
+        | None ->
+            let target = pick rng [ Seat.left seat; Seat.right seat ] in
+            Offer_swap { seat; target; card = card seat }
+        | Some (seat, _) -> Return_swap { seat; card = card seat })
   | Some (Choosing { choice; picks }) ->
       let waiting = List.filter (fun s -> Seat.get picks s = []) Seat.all in
       let seat = pick rng waiting in
@@ -78,27 +87,23 @@ let random_action rng (r : Game.round) : Game.action option =
       let between = r.table = [] && hand <> [] in
       match Random.State.int rng 10 with
       | 0 when between ->
-          let target = pick rng [ Seat.left seat; Seat.right seat ] in
-          Some (Swap { seat; target; card = pick rng hand; seed })
+          Some (Steer { seat; lead = Random.State.bool rng })
       | 1 when between -> (
           let card = pick rng hand in
           match Game.positions hand card with
           | [] -> play ()
-          | position :: _ -> Some (Communicate { seat; card; position }))
+          | position :: _ -> Some (Communicate { seat; card; position; seed }))
       | 2 when between -> Some (Change_reserve { seat; card = pick rng hand })
       | _ -> play ())
 
-let modes =
-  Game.
-    [
-      Standard; Small_deck; Fog 3; Fog 6; Fog 12; Scooter; Helicopter_pass;
-      Skis; Jeep; Paragliding;
-    ]
+let places =
+  List.map (fun space -> Game.Space space) (Space.all ~fog:6)
+  @ Game.[ Space (Fog 1); Space (Fog 12); Special_stage ]
 
-let test_random_rounds mode () =
+let test_random_rounds place () =
   for seed = 1 to 1000 do
     let rng = Random.State.make [| seed |] in
-    let start = deal ~settings:(settings mode) seed in
+    let start = deal ~settings:(settings place) seed in
     let expected = List.sort Card.compare Card.deck in
     let rec go room steps =
       let r = round room in
@@ -114,7 +119,7 @@ let test_random_rounds mode () =
         | Some action -> (
             match (Game.apply room action, action) with
             | Ok room, _ -> go room (steps + 1)
-            | Error e, (Play _ | Choose _ | Swap_for_scooter _) ->
+            | Error e, (Play _ | Choose _ | Offer_swap _ | Return_swap _) ->
                 Alcotest.failf "seed %d: %s refused: %s" seed
                   (Game.show_action action) (Game.show_error e)
             | Error _, _ -> go room (steps + 1))
@@ -135,23 +140,35 @@ let test_deck () =
     "no duplicates" 40
     (List.length (List.sort_uniq Card.compare Card.deck))
 
+let test_only_real_cards () =
+  let exists suit value = Option.is_some (Card.make suit value) in
+  Alcotest.(check (list bool))
+    "pink 0, 1, 9, 10" [ false; true; true; false ]
+    (List.map (exists Pink) [ 0; 1; 9; 10 ]);
+  Alcotest.(check (list bool))
+    "helicopter 4, 5" [ true; false ]
+    (List.map (exists Helicopter) [ 4; 5 ]);
+  let card value = `Assoc [ ("suit", `List [ `String "Pink" ]); ("value", `Int value) ] in
+  Alcotest.(check bool) "saved card" true (Result.is_ok (Card.of_yojson (card 9)));
+  Alcotest.(check bool) "saved nonsense" true (Result.is_error (Card.of_yojson (card 12)))
+
 let test_deal_sizes () =
-  let sorted mode = List.sort compare (sizes (deal ~settings:(settings mode) 1)) in
-  Alcotest.(check (list int)) "standard" [ 13; 13; 14 ] (sorted Standard);
-  Alcotest.(check (list int)) "small deck" [ 11; 11; 11 ] (sorted Small_deck);
-  Alcotest.(check (list int)) "fog" [ 6; 6; 7 ] (sorted (Fog 6));
-  Alcotest.(check (list int)) "fog is clamped" [ 3; 3; 4 ] (sorted (Fog 0))
+  let sorted place = List.sort compare (sizes (deal ~settings:(settings place) 1)) in
+  Alcotest.(check (list int)) "standard" [ 13; 13; 14 ] (sorted (Space Train));
+  Alcotest.(check (list int)) "small deck" [ 11; 11; 11 ] (sorted Special_stage);
+  Alcotest.(check (list int)) "fog" [ 6; 6; 7 ] (sorted (Space (Fog 6)));
+  Alcotest.(check (list int)) "fog is clamped" [ 1; 1; 2 ] (sorted (Space (Fog 0)))
 
 let test_guide () =
   for seed = 1 to 200 do
     List.iter
-      (fun mode ->
-        let room = deal ~settings:(settings mode) seed in
+      (fun place ->
+        let room = deal ~settings:(settings place) seed in
         let r = round room in
         Alcotest.(check bool)
           "guide holds Helicopter 4" true
           (Card.mem Card.guide (hand room r.guide)))
-      modes
+      places
   done
 
 let test_dealing_twice () =
@@ -210,7 +227,7 @@ let test_communication () =
       [ c Yellow 1; c Yellow 2 ]
   in
   let say card position : Game.action =
-    Communicate { seat = First; card; position }
+    Communicate { seat = First; card; position; seed = 1 }
   in
   fails "not a helicopter" Helicopters_cannot_be_communicated room
     (say (c Helicopter 3) Middle);
@@ -223,46 +240,114 @@ let test_communication () =
   let room = apply room (say (c Blue 4) Middle) in
   Alcotest.(check int) "no tokens" 0 (Game.tokens_left (round room));
   fails "tokens are shared" No_tokens_left room
-    (Communicate { seat = Second; card = c Green 1; position = Bottom });
-  let relaxed =
-    { room with settings = { room.settings with strict_communication = false } }
-  in
-  ignore
-    (apply relaxed
-       (Communicate { seat = Second; card = c Green 1; position = Bottom }))
+    (Communicate { seat = Second; card = c Green 1; position = Bottom; seed = 1 })
 
 let test_not_during_trick () =
   let room = rig (deal 1) [ c Pink 2; c Pink 5 ] [ c Green 1; c Green 2 ] [ c Blue 1; c Blue 2 ] in
   let room = apply room (Play { seat = First; card = c Pink 2 }) in
   fails "communicating" Trick_in_progress room
-    (Communicate { seat = Second; card = c Green 1; position = Bottom });
-  fails "swapping" Trick_in_progress room
-    (Swap { seat = Second; target = First; card = c Green 1; seed = 1 })
+    (Communicate { seat = Second; card = c Green 1; position = Bottom; seed = 1 })
 
-(* Swaps and special spaces *)
+(* Special spaces *)
 
-let test_swap () =
-  let room = deal 5 in
-  let mine = List.hd (hand room First) in
-  let after = apply room (Swap { seat = First; target = Third; card = mine; seed = 9 }) in
-  Alcotest.(check (list int)) "hands stay the same size" (sizes room) (sizes after);
-  Alcotest.(check bool) "the card moved" true (Card.mem mine (hand after Third));
-  fails "not yourself" Cannot_swap_with_yourself room
-    (Swap { seat = First; target = First; card = mine; seed = 9 });
-  let off =
-    deal ~settings:{ Game.default_settings with allow_swaps = false } 5
+let test_scooter () =
+  let room = deal ~settings:(settings (Space Scooter)) 5 in
+  let holder = List.find (fun s -> Card.mem Card.scooter (hand room s)) Seat.all in
+  let target = Seat.left holder and other = Seat.right holder in
+  let cards seat = Card.remove Card.guide (hand room seat) in
+  let given = List.hd (cards holder) and returned = List.hd (cards target) in
+  let offer seat : Game.action = Offer_swap { seat; target; card = given } in
+  fails "only the holder" Not_your_turn room (offer other);
+  fails "an offer comes first" No_special_action room
+    (Return_swap { seat = target; card = returned });
+  let offered = apply room (offer holder) in
+  Alcotest.(check (list int)) "nothing moves yet" (sizes room) (sizes offered);
+  fails "only the chosen player" Not_your_turn offered
+    (Return_swap { seat = other; card = List.hd (cards other) });
+  let after = apply offered (Return_swap { seat = target; card = returned }) in
+  Alcotest.(check (list int)) "same sizes" (sizes room) (sizes after);
+  Alcotest.(check bool) "given" true (Card.mem given (hand after target));
+  Alcotest.(check bool) "returned" true (Card.mem returned (hand after holder));
+  Alcotest.(check bool) "play begins" true (Game.turn (round after) <> None)
+
+let test_bicycle () =
+  let room =
+    rig
+      (deal ~settings:(settings (Space Bicycle)) 1)
+      [ c Pink 2; c Blue 4 ]
+      [ c Green 1; c Green 2 ]
+      [ c Yellow 8; c Yellow 2 ]
   in
-  fails "can be disabled" Swaps_disabled off
-    (Swap { seat = First; target = Third; card = mine; seed = 9 })
+  fails "holding Blue 4" Holding_bicycle room
+    (Communicate { seat = First; card = c Pink 2; position = Middle; seed = 1 });
+  ignore
+    (apply room
+       (Communicate
+          { seat = Second; card = c Green 1; position = Bottom; seed = 1 }))
 
-let start_special mode first second third =
-  let room = deal ~settings:(settings mode) 1 in
+let test_storm () =
+  let start =
+    rig
+      (deal ~settings:(settings (Space Storm)) 1)
+      [ c Pink 2; c Pink 5 ] [ c Green 1; c Green 2 ] [ c Blue 1; c Blue 2 ]
+  in
+  let greens = ref 0 in
+  for seed = 1 to 1000 do
+    let room =
+      apply start
+        (Communicate { seat = First; card = c Pink 2; position = Bottom; seed })
+    in
+    let r = round room in
+    Alcotest.(check int) "a token is used" 2 (Game.tokens_left r);
+    let told = Game.is_communicated r (c Pink 2) in
+    if told then incr greens;
+    Alcotest.(check bool) "or it failed" (not told)
+      (r.event = Some (Communication_failed First))
+  done;
+  Alcotest.(check bool) "about half" true (!greens > 400 && !greens < 600)
+
+let test_dog_sled () =
+  let sled = { (settings (Space Dog_sled)) with driver = Third } in
+  let room =
+    rig (deal ~settings:sled 1)
+      [ c Pink 2; c Pink 5 ] [ c Pink 1; c Green 2 ] [ c Pink 9; c Blue 2 ]
+  in
+  let steer seat lead : Game.action = Steer { seat; lead } in
+  fails "only the driver" Not_the_driver room (steer First true);
+  let turn room = Game.turn (round room) in
+  let led = apply room (steer Third true) in
+  Alcotest.(check (option seat)) "driver leads" (Some Third) (turn led);
+  Alcotest.(check (option seat)) "or not" (Some First) (turn (apply led (steer Third false)));
+  let led = apply led (Play { seat = Third; card = c Pink 9 }) in
+  Alcotest.(check (option seat)) "then to the left" (Some First) (turn led);
+  fails "too late" Trick_in_progress led (steer Third false);
+  let led = apply led (Play { seat = First; card = c Pink 2 }) in
+  let led = apply led (Play { seat = Second; card = c Pink 1 }) in
+  Alcotest.(check bool) "only for one trick" true ((round led).steered = None);
+  fails "other spaces have no driver" Not_the_driver (deal 1) (steer First true)
+
+let start_special space first second third =
+  let room = deal ~settings:(settings (Space space)) 1 in
   rig room first second third
 
 let play_trick room cards =
   List.fold_left2
     (fun room seat card -> apply room (Game.Play { seat; card }))
     room Seat.all cards
+
+let test_machetes () =
+  let trick space a b c' =
+    let room = start_special space [ a; c Pink 1 ] [ b; c Pink 2 ] [ c'; c Pink 3 ] in
+    let room = play_trick room [ a; b; c' ] in
+    Game.machete_trick room.settings (round room)
+  in
+  let check name = Alcotest.(check (option int)) name in
+  (* Yellow 5 and 8 are machetes. *)
+  check "15" (Some 1) (trick Machetes (c Yellow 5) (c Yellow 9) (c Yellow 1));
+  check "16" (Some 1) (trick Machetes (c Yellow 8) (c Yellow 7) (c Yellow 1));
+  check "17" None (trick Machetes (c Yellow 8) (c Yellow 7) (c Yellow 2));
+  check "no machete" None (trick Machetes (c Yellow 9) (c Yellow 4) (c Yellow 2));
+  check "another space" None (trick Train (c Yellow 5) (c Yellow 9) (c Yellow 1))
 
 let test_skis () =
   let room = start_special Skis [ c Blue 7; c Pink 1 ] [ c Blue 1; c Pink 2 ] [ c Blue 2; c Pink 3 ] in
@@ -273,7 +358,7 @@ let test_skis () =
 
 let test_helicopter_pass () =
   let room =
-    start_special Helicopter_pass
+    start_special Helicopter
       [ c Helicopter 1; c Pink 1; c Pink 4 ]
       [ c Blue 1; c Pink 2; c Pink 5 ]
       [ c Blue 2; c Pink 3; c Pink 6 ]
@@ -292,7 +377,7 @@ let test_helicopter_pass () =
   Alcotest.(check (option seat)) "winner leads" (Some First) (Game.turn (round room))
 
 let test_paragliding () =
-  let room = deal ~settings:(settings Paragliding) 3 in
+  let room = deal ~settings:(settings (Space Paragliding)) 3 in
   let room =
     List.fold_left
       (fun room seat ->
@@ -304,7 +389,13 @@ let test_paragliding () =
   let old = reserve room Second and next = List.hd (hand room Second) in
   let room = apply room (Change_reserve { seat = Second; card = next }) in
   Alcotest.check card "changed" next (reserve room Second);
-  Alcotest.(check bool) "old one is back" true (Card.mem old (hand room Second))
+  Alcotest.(check bool) "old one is back" true (Card.mem old (hand room Second));
+  let card =
+    List.find (fun c -> Game.positions (hand room Second) c <> []) (hand room Second)
+  in
+  let position = List.hd (Game.positions (hand room Second) card) in
+  fails "no communication" No_communication_here room
+    (Communicate { seat = Second; card; position; seed = 1 })
 
 let test_tiles () =
   for seed = 1 to 100 do
@@ -324,13 +415,13 @@ let test_tiles () =
 
 let test_json () =
   List.iter
-    (fun mode ->
-      let before = deal ~settings:(settings mode) 4 in
+    (fun place ->
+      let before = deal ~settings:(settings place) 4 in
       let json = Yojson.Safe.to_string (Game.room_to_yojson before) in
       match Game.room_of_yojson (Yojson.Safe.from_string json) with
       | Ok after -> Alcotest.check room "unchanged" before after
       | Error e -> Alcotest.fail e)
-    modes
+    places
 
 let () =
   let case name f = Alcotest.test_case name `Quick f in
@@ -339,6 +430,7 @@ let () =
       ( "dealing",
         [
           case "deck" test_deck;
+          case "only real cards" test_only_real_cards;
           case "hand sizes" test_deal_sizes;
           case "guide" test_guide;
           case "when dealing is refused" test_dealing_twice;
@@ -349,7 +441,11 @@ let () =
         [ case "what may be said" test_communication; case "when" test_not_during_trick ] );
       ( "special",
         [
-          case "swap" test_swap;
+          case "scooter" test_scooter;
+          case "bicycle" test_bicycle;
+          case "storm" test_storm;
+          case "machetes" test_machetes;
+          case "dog sled" test_dog_sled;
           case "skis" test_skis;
           case "helicopter pass" test_helicopter_pass;
           case "paragliding" test_paragliding;
@@ -357,5 +453,5 @@ let () =
         ] );
       ("saving", [ case "JSON round trip" test_json ]);
       ( "1000 random rounds",
-        List.map (fun m -> case (Game.show_mode m) (test_random_rounds m)) modes );
+        List.map (fun p -> case (Game.show_place p) (test_random_rounds p)) places );
     ]

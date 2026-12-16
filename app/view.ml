@@ -1,5 +1,3 @@
-(** What the app looks like: a function from the model to a page. *)
-
 open Rules
 open State
 open Vdom
@@ -147,32 +145,34 @@ let lobby model ~busy =
 
 (* Between rounds *)
 
-let modes form : Game.mode list =
-  let fog_size = Option.value (int_of_string_opt form.fog_size) ~default:6 in
-  [
-    Standard; Small_deck; Fog fog_size; Scooter; Helicopter_pass; Skis; Jeep;
-    Paragliding;
-  ]
+(** Every place to choose from, with the fog size that was typed in. *)
+let places form : Game.place list =
+  let fog = Option.value (int_of_string_opt form.fog_size) ~default:6 in
+  List.map (fun space -> Game.Space space) (Space.all ~fog) @ [ Special_stage ]
 
-(** The form's settings, with the fog size that was typed in. *)
+let same_kind (a : Game.place) (b : Game.place) =
+  match (a, b) with Space (Fog _), Space (Fog _) -> true | _ -> a = b
+
 let settings_of_form form =
-  match form.settings.mode with
-  | Fog _ -> { form.settings with mode = List.nth (modes form) 2 }
-  | _ -> form.settings
+  let place = List.find (same_kind form.settings.place) (places form) in
+  { form.settings with place }
 
-let toggle checked title description msg =
-  elt "label"
-    ~a:[ class_ "toggle-card" ]
-    [
-      input
-        ~a:[ type_ "checkbox"; bool_prop "checked" checked; onchange_checked msg ]
-        [];
-      div
+let place_picker form msg =
+  let tile place =
+    let chosen = same_kind place form.settings.place in
+    elt "button"
+      ~a:
         [
-          div ~a:[ class_ "toggle-title" ] [ text title ];
-          div ~a:[ class_ "toggle-desc" ] [ text description ];
-        ];
-    ]
+          type_button;
+          class_ (if chosen then "space-tile chosen" else "space-tile");
+          onclick (fun _ -> msg place);
+        ]
+      [
+        div ~a:[ class_ "space-picture" ] [ text (Text.place_picture place) ];
+        text (Text.place_name place);
+      ]
+  in
+  div ~a:[ class_ "space-tiles" ] (List.map tile (places form))
 
 let seat_switcher session =
   let crew = (room session).crew in
@@ -218,7 +218,6 @@ let setup session =
   let crew_size = List.length room.crew in
   let change settings = Set_form { form with settings } in
   let settings = settings_of_form form in
-  let is_fog = match settings.mode with Fog _ -> true | _ -> false in
   fragment
     [
       panel
@@ -243,34 +242,32 @@ let setup session =
       roster session;
       panel
         [
-          heading 2 "⚙️ Round & Special Stage Settings";
-          grid 2
+          heading 2 "🗺️ Where is the crew marker?";
+          place_picker form (fun place -> change { settings with place });
+          div
+            ~a:[ class_ "space-rule" ]
             [
-              field "Stage / Task Note (Optional)"
-                (text_input settings.note
-                   ~a:[ attr "placeholder" "e.g., Win Pink 9 & Yellow 4, or Stage 5" ]
-                   (fun note -> change { settings with note }));
-              field "Special Round / Stage Space Rule"
-                (choose_from (modes form) ~selected:settings.mode
-                   ~label:Text.mode_option (fun mode ->
-                     change { settings with mode }));
+              strong (Text.place_name settings.place ^ ": ");
+              text (Text.place_rule settings.place);
             ];
-          cond is_fog (fun () ->
-              field "Starting Hand Size X (In the Fog, 3 to 12)"
+          (match settings.place with
+          | Space (Fog _) ->
+              field "Number on the fog space"
                 (number_input form.fog_size (fun fog_size ->
-                     Set_form { form with fog_size })));
-          grid 2
-            [
-              toggle settings.allow_swaps "Enable Card Swaps Between Players"
-                "Allows swapping a card with another player before any trick."
-                (fun allow_swaps -> change { settings with allow_swaps });
-              toggle settings.strict_communication
-                "Strict Rulebook Communication"
-                "3 shared tokens, used only before tricks. When off, \
-                 communicate at any time, as often as you like."
-                (fun strict_communication ->
-                  change { settings with strict_communication });
-            ];
+                     Set_form { form with fog_size }))
+          | Space Dog_sled ->
+              field "Who is steering?"
+                (choose_from Seat.all ~selected:settings.driver
+                   ~label:(Game.name room) (fun driver ->
+                     change { settings with driver }))
+          | Space _ | Special_stage -> empty);
+        ];
+      panel
+        [
+          heading 2 "🎯 What is the task?";
+          text_input settings.note
+            ~a:[ attr "placeholder" "e.g., No trick may be won with a pink card" ]
+            (fun note -> change { settings with note });
           row
             [
               button "primary" "🃏 Deal Cards & Start Round"
@@ -304,7 +301,6 @@ let pickable session ~limit cards =
 
 let status_bar t =
   let round = t.round in
-  let between = round.table = [] && Option.is_none round.pending in
   let next = Seat.left t.me in
   let open_ modal = Open modal in
   panel
@@ -315,23 +311,27 @@ let status_bar t =
             [
               row
                 [
-                  badge (Text.mode_badge t.settings.mode);
+                  badge
+                    (Text.place_picture t.settings.place
+                    ^ " "
+                    ^ Text.place_name t.settings.place);
                   badge ~kind:"amber"
                     (Printf.sprintf "Trick %d / %d" (Game.trick_number round)
                        (Game.total_tricks round));
-                  (match t.settings.mode with
-                  | Fog _ ->
+                  (match t.settings.place with
+                  | Space (Fog _) ->
                       badge
                         (Printf.sprintf "Draw Pile: %d cards"
                            (List.length round.draw_pile))
-                  | _ -> empty);
+                  | Space _ | Special_stage -> empty);
                 ];
+              subtitle (Text.place_rule t.settings.place);
               div
                 ~a:[ class_ "objective" ]
                 [
                   text
                     (if t.settings.note <> "" then
-                       "🎯 Objective: " ^ t.settings.note
+                       "🎯 Task: " ^ t.settings.note
                      else
                        Printf.sprintf "🧭 Guide: %s (dealt Helicopter 4)"
                          (t.name round.guide));
@@ -344,10 +344,6 @@ let status_bar t =
               button ~small:true "ghost" "🎲 Draw Tiles"
                 (open_
                    (Tiles { one = t.me; other = next; low = "1"; high = "5" }));
-              cond t.settings.allow_swaps (fun () ->
-                  button ~small:true "amber" "⇄ Swap"
-                    ~enabled:(between && not (Game.finished round))
-                    (open_ (Swap { target = next; card = None })));
               button ~small:true "ghost" "New Round" (Act End_round);
             ];
         ];
@@ -432,13 +428,10 @@ let communications t =
             [
               heading 3 "📡 Communication Tokens & Communicated Cards";
               subtitle
-                (if t.settings.strict_communication then
-                   "Use a green token before a trick starts (never during a \
-                    trick, never on Helicopters)."
-                 else "Communicate at any time (never on Helicopters).");
+                "Use a green token before a trick starts (never during a \
+                 trick, never on Helicopters).";
             ];
-          cond t.settings.strict_communication (fun () ->
-              row (List.init Game.tokens token));
+          row (List.init Game.tokens token);
         ];
       (match t.round.communications with
       | [] -> subtitle "No cards communicated yet this round."
@@ -449,33 +442,45 @@ let special_action t =
   let session = t.session in
   let action title contents =
     panel ~kind:"special-action"
-      (heading 3 "Special Stage Space Action" :: subtitle title :: contents)
+      (heading 3 (Text.place_name t.settings.place) :: subtitle title :: contents)
+  in
+  let swappable () =
+    pickable session ~limit:1
+      (Card.remove Card.guide (Seat.get t.round.hands t.me))
+  in
+  let with_pick label action =
+    match session.picks with
+    | [ card ] -> button ~small:true "amber" label (Act (action card))
+    | _ -> button ~small:true "amber" label ~enabled:false Close
   in
   match t.round.pending with
   | None -> empty
   | Some _ when Option.is_some session.held_trick -> empty
-  | Some (Scooter_swap actor) when not (Seat.equal actor t.me) ->
-      action (Text.scooter_theirs (t.name actor)) []
-  | Some (Scooter_swap _) ->
-      let hand = Seat.get t.round.hands t.me in
-      let choice = match session.picks with [ c ] -> Some c | _ -> None in
-      let swap_with target =
-        let msg =
-          match choice with
-          | Some card ->
-              Act_randomly
-                (fun seed ->
-                  Swap_for_scooter { seat = t.me; target; card; seed })
-          | None -> Show_error (Text.error (Wrong_number_of_cards 1))
-        in
-        button ~small:true "amber" ("Swap with " ^ t.name target)
-          ~enabled:(Option.is_some choice) msg
-      in
-      action Text.scooter_yours
-        [
-          pickable session ~limit:1 (Card.remove Card.guide hand);
-          row (List.map swap_with [ Seat.left t.me; Seat.right t.me ]);
-        ]
+  | Some (Scooter_swap { holder; offer = None }) ->
+      if not (Seat.equal holder t.me) then
+        action (Text.scooter_waiting (t.name holder)) []
+      else
+        action Text.scooter_offer
+          [
+            swappable ();
+            row
+              (List.map
+                 (fun target ->
+                   with_pick
+                     ("Swap with " ^ t.name target)
+                     (fun card -> Offer_swap { seat = t.me; target; card }))
+                 [ Seat.left t.me; Seat.right t.me ]);
+          ]
+  | Some (Scooter_swap { holder; offer = Some (target, _) }) ->
+      if not (Seat.equal target t.me) then
+        action (Text.scooter_waiting (t.name target)) []
+      else
+        action
+          (Text.scooter_return (t.name holder))
+          [
+            swappable ();
+            with_pick "Confirm" (fun card -> Return_swap { seat = t.me; card });
+          ]
   | Some (Choosing { choice; picks }) ->
       let waiting = List.filter (fun s -> Seat.get picks s = []) Seat.all in
       if List.mem t.me waiting then
@@ -491,6 +496,40 @@ let special_action t =
       else
         action (Text.choice choice)
           [ subtitle (Text.waiting_for (List.map t.name waiting)) ]
+
+(** On a dog sled, the driver may take over leading the next trick. *)
+let dog_sled t =
+  let between =
+    t.round.table = []
+    && Option.is_none t.round.pending
+    && not (Game.finished t.round)
+  in
+  let driver = t.settings.driver in
+  let usual = Game.usual_leader t.round in
+  match t.settings.place with
+  | Space Dog_sled when between ->
+      let control =
+        if not (Seat.equal driver t.me && not (Seat.equal usual driver)) then
+          empty
+        else
+          let lead = Option.is_none t.round.steered in
+          button ~small:true "amber"
+            (if lead then "Lead This Trick"
+             else "Let " ^ t.name usual ^ " Lead")
+            (Act (Steer { seat = t.me; lead }))
+      in
+      panel ~kind:"special-action"
+        [
+          spread
+            [
+              subtitle
+                ("🛷 "
+                ^ Text.steering ~driver:(t.name driver)
+                ^ " Before each trick, check whether they want to lead it.");
+              control;
+            ];
+        ]
+  | Space _ | Special_stage -> empty
 
 let opponents t =
   let opponent seat =
@@ -583,12 +622,7 @@ let my_hand t =
     round.table = [] && Option.is_none round.pending
     && not (Game.finished round)
   in
-  let can_communicate =
-    (not (Game.finished round))
-    && Option.is_none round.pending
-    && ((not t.settings.strict_communication)
-       || (between && Game.tokens_left round > 0))
-  in
+  let can_communicate = Game.may_communicate t.settings round t.me in
   let guide = if Seat.equal t.me round.guide then " 🧭 (Guide)" else "" in
   panel
     ~kind:(if my_turn then "my-turn" else "")
@@ -602,11 +636,15 @@ let my_hand t =
                    guide
                    (Game.tricks_won round t.me));
               subtitle
-                "Click a highlighted card to play it, or communicate before a \
-                 trick begins.";
+                (match can_communicate with
+                | Error ((Holding_bicycle | No_communication_here) as why) ->
+                    Text.error why
+                | Ok () | Error _ ->
+                    "Click a highlighted card to play it, or communicate \
+                     before a trick begins.");
             ];
           button ~small:true "emerald" "📡 Communicate Card"
-            ~enabled:can_communicate (Open (Communicate None));
+            ~enabled:(Result.is_ok can_communicate) (Open (Communicate None));
         ];
       (match Seat.get round.reserves t.me with
       | None -> empty
@@ -664,7 +702,8 @@ let modal model t =
       let say c position =
         button ~small:true "emerald"
           (Text.position_button position)
-          (Act (Communicate { seat = t.me; card = c; position }))
+          (Act_randomly
+             (fun seed -> Communicate { seat = t.me; card = c; position; seed }))
       in
       window "📡 Communicate a Color Card"
         [
@@ -677,36 +716,6 @@ let modal model t =
           | None -> empty
           | Some c -> row (List.map (say c) (options c)));
           cancel;
-        ]
-  | Some (Swap { target; card = selected }) ->
-      let show c =
-        if Game.is_communicated t.round c then card ~dim:true c
-        else
-          card
-            ~on:(Open (Swap { target; card = Some c }))
-            ~selected:(Option.equal Card.equal selected (Some c))
-            c
-      in
-      let confirm =
-        match selected with
-        | None ->
-            button "primary" "Confirm Swap" ~enabled:false Close
-        | Some card ->
-            button "primary" "Confirm Swap"
-              (Act_randomly
-                 (fun seed -> Swap { seat = t.me; target; card; seed }))
-      in
-      window "⇄ Swap a Card"
-        [
-          subtitle
-            "Give a crewmate one of your cards, and get a random card from \
-             their hand (allowed before a trick starts).";
-          field "1. Crewmate"
-            (seat_picker t ~except:[ t.me ] ~selected:target (fun target ->
-                 Open (Swap { target; card = selected })));
-          subtitle "2. Select a card from your hand";
-          card_grid (List.map show hand);
-          row [ confirm; cancel ];
         ]
   | Some Change_reserve ->
       let show c =
@@ -784,6 +793,9 @@ let game model session round =
       (match round.event with
       | Some event -> alert (Text.event t.name event)
       | None -> empty);
+      (match Game.machete_trick room.settings round with
+      | Some trick -> alert (Text.machetes_failed trick)
+      | None -> empty);
       cond (Game.finished round) (fun () ->
           alert (Text.round_complete (Game.total_tricks round)));
       status_bar t;
@@ -791,6 +803,7 @@ let game model session round =
       removed_cards t;
       communications t;
       special_action t;
+      dog_sled t;
       opponents t;
       center_trick t;
       my_hand t;

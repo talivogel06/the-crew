@@ -16,4 +16,5 @@
   yojson
   ppx_deriving
   ppx_deriving_yojson
-  (alcotest :with-test)))
+  (alcotest :with-test)
+  (ppx_expect :with-test)))

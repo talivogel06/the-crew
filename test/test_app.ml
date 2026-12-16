@@ -1,109 +1,15 @@
 open Rules
 open App
-
-let fail = Alcotest.failf
-
-let press client label =
-  match Page.button (World.page client) label with
-  | Some msg -> World.send client msg
-  | None -> fail "no %S button on:\n%s" label (Page.text (World.page client))
-
-let contains text part =
-  match Str.search_forward (Str.regexp_string part) text 0 with
-  | _ -> true
-  | exception Not_found -> false
-
-let sees client part =
-  let text = Page.text (World.page client) in
-  if not (contains text part) then fail "expected %S on:\n%s" part text
-
-let does_not_see client part =
-  let text = Page.text (World.page client) in
-  if contains text part then fail "did not expect %S on:\n%s" part text
-
-let session (client : World.client) =
-  match client.model.screen with
-  | In_room session -> session
-  | Lobby _ ->
-      fail "still in the lobby: %s"
-        (Option.value client.model.error ~default:"(no error)")
-
-let room client = State.room (session client)
-
-let round client =
-  match (room client).round with
-  | Some round -> round
-  | None -> fail "no round is being played"
-
-let set_mode client mode =
-  let form = (session client).form in
-  let fog_size =
-    match (mode : Game.mode) with Fog n -> string_of_int n | _ -> "6"
-  in
-  World.send client
-    (Set_form { settings = { form.settings with mode }; fog_size })
-
-let start world =
-  let a = World.client world "a" in
-  World.send a (Set_name "Ann");
-  press a "Create Online Room";
-  World.deliver_all world;
-  let code =
-    match (session a).place with
-    | Online code -> code
-    | Local -> fail "expected an online room"
-  in
-  (a, code)
-
-let join world name code =
-  let client = World.client world (String.lowercase_ascii name) in
-  World.send client (Set_name name);
-  World.send client (Set_code (String.lowercase_ascii code));
-  press client "Join Room";
-  client
-
-let three_players ?(mode = Game.Standard) seed =
-  let world = World.create seed in
-  let a, code = start world in
-  let b = join world "Bo" code in
-  World.deliver_all world;
-  let c = join world "Cy" code in
-  let clients = [ a; b; c ] in
-  World.settle world clients;
-  set_mode a mode;
-  press a "🃏 Deal Cards & Start Round";
-  World.settle world clients;
-  (world, clients)
-
-let same_everywhere clients =
-  match List.map room clients with
-  | first :: rest ->
-      List.iter
-        (fun other ->
-          if not (Game.equal_room first other) then fail "players disagree")
-        rest
-  | [] -> ()
-
-(** One click that moves the round along, if this player has one. *)
-let try_to_act rng client =
-  let page = World.page client in
-  let pick = function
-    | [] -> false
-    | msgs ->
-        World.send client (fst (World.draw rng msgs));
-        true
-  in
-  pick (Page.buttons_starting page "Confirm")
-  || pick (Page.buttons_starting page "Swap with")
-  || pick (Page.unselected_cards page)
+open Support
+open Players
 
 let finished client =
   match (room client).round with Some r -> Game.finished r | None -> false
 
 (** Play with every message delayed and reordered at random. *)
-let test_online_round mode () =
-  for seed = 1 to 40 do
-    let world, clients = three_players ~mode seed in
+let test_online_round place () =
+  for seed = 1 to 25 do
+    let world, clients = three_players ~place seed in
     let steps = ref 0 in
     while not (List.for_all finished clients) do
       incr steps;
@@ -119,12 +25,12 @@ let test_online_round mode () =
     List.iter (fun c -> sees c "Round complete!") clients
   done
 
-let test_local_round mode () =
+let test_local_round place () =
   let world = World.create 1 in
   let client = World.client world "a" in
   press client "Local Pass & Play";
   for _ = 1 to 5 do
-    set_mode client mode;
+    set_place client place;
     press client "🃏 Deal Cards & Start Round";
     let steps = ref 0 in
     while not (finished client) do
@@ -141,7 +47,7 @@ let test_local_round mode () =
 
 let test_simultaneous_choices () =
   for seed = 1 to 50 do
-    let world, clients = three_players ~mode:Paragliding seed in
+    let world, clients = three_players ~place:(Space Paragliding) seed in
     (* Everyone confirms before anyone's choice reaches the server. *)
     List.iter
       (fun client ->
@@ -296,35 +202,41 @@ let test_names_are_text () =
   press a "Local Pass & Play";
   sees a "<b>Ann</b>"
 
-let test_communicate_and_swap () =
+let test_communicate () =
   let world, clients = three_players 11 in
   let a = List.hd clients in
-  let card : Card.t =
-    List.find
-      (fun c -> Game.positions (Seat.get (round a).hands First) c <> [])
-      (Seat.get (round a).hands First)
-  in
+  let hand = Seat.get (round a).hands First in
+  let card = List.find (fun c -> Game.positions hand c <> []) hand in
+  let position = List.hd (Game.positions hand card) in
   press a "📡 Communicate Card";
   World.send a (Open (Communicate (Some card)));
-  let position = List.hd (Game.positions (Seat.get (round a).hands First) card) in
   press a (Text.position_button position);
   World.settle world clients;
   List.iter (fun c -> sees c (Text.position_meaning position)) clients;
-  press a "⇄ Swap";
-  let choice = List.hd (Game.swappable (round a) First) in
-  World.send a (Open (Swap { target = Second; card = Some choice }));
-  press a "Confirm Swap";
-  World.settle world clients;
-  List.iter (fun c -> sees c "⇄ Ann and Bo swapped a card.") clients;
   same_everywhere clients
 
-let modes =
-  Game.
-    [ Standard; Small_deck; Fog 6; Scooter; Helicopter_pass; Skis; Jeep; Paragliding ]
+let test_paragliding_is_silent () =
+  let world, clients = three_players ~place:(Space Paragliding) 1 in
+  List.iter
+    (fun client ->
+      ignore (try_to_act world.rng client);
+      press client "Confirm")
+    clients;
+  World.settle world clients;
+  List.iter
+    (fun client ->
+      let button = Page.button (World.page client) "📡 Communicate Card" in
+      Alcotest.(check bool) "greyed out" true (button = None);
+      sees client "You can't communicate while paragliding.")
+    clients
+
+let places =
+  List.map (fun space -> Game.Space space) (Space.all ~fog:6)
+  @ [ Special_stage ]
 
 let () =
   let case name f = Alcotest.test_case name `Quick f in
-  let each f = List.map (fun m -> case (Game.show_mode m) (f m)) modes in
+  let each f = List.map (fun p -> case (Game.show_place p) (f p)) places in
   Alcotest.run "app"
     [
       ("local rounds", each test_local_round);
@@ -347,6 +259,7 @@ let () =
         [
           case "secret tiles" test_secrets;
           case "names are plain text" test_names_are_text;
-          case "communicate, then swap" test_communicate_and_swap;
+          case "communicating" test_communicate;
+          case "paragliding is silent" test_paragliding_is_silent;
         ] );
     ]

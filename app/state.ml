@@ -11,7 +11,6 @@ type form = { settings : Game.settings; fog_size : string }
 
 type modal =
   | Communicate of Card.t option
-  | Swap of { target : Seat.t; card : Card.t option }
   | Change_reserve
   | Tiles of { one : Seat.t; other : Seat.t; low : string; high : string }
   | Last_trick
@@ -76,7 +75,9 @@ let hold_trick_for = 1800
 
 let form_of_settings (settings : Game.settings) =
   let fog_size =
-    match settings.mode with Fog size -> string_of_int size | _ -> "6"
+    match settings.place with
+    | Space (Fog size) -> string_of_int size
+    | Space _ | Special_stage -> "6"
   in
   { settings; fog_size }
 

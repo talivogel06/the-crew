@@ -1,24 +1,15 @@
-type mode =
-  | Standard
-  | Small_deck
-  | Fog of int
-  | Scooter
-  | Helicopter_pass
-  | Skis
-  | Jeep
-  | Paragliding
+type place = Space of Space.t | Special_stage
 [@@deriving eq, show { with_path = false }, yojson]
 
 type settings = {
-  mode : mode;
+  place : place;
+  driver : Seat.t;
   note : string;
-  allow_swaps : bool;
-  strict_communication : bool;
 }
 [@@deriving eq, show { with_path = false }, yojson]
 
 let default_settings =
-  { mode = Standard; note = ""; allow_swaps = true; strict_communication = true }
+  { place = Space Train; driver = First; note = "" }
 
 type player = { id : string; name : string }
 [@@deriving eq, show { with_path = false }, yojson]
@@ -39,7 +30,7 @@ type choice = Reserve_card | Helicopter_card | Jeep_cards
 [@@deriving eq, show { with_path = false }, yojson]
 
 type pending =
-  | Scooter_swap of Seat.t
+  | Scooter_swap of { holder : Seat.t; offer : (Seat.t * Card.t) option }
   | Choosing of { choice : choice; picks : Card.t list Seat.each }
 [@@deriving eq, show { with_path = false }, yojson]
 
@@ -51,7 +42,7 @@ type event =
   | Helicopter_cards_passed
   | Jeep_shuffled
   | Scooter_swapped of Seat.t * Seat.t
-  | Cards_swapped of Seat.t * Seat.t
+  | Communication_failed of Seat.t
 [@@deriving eq, show { with_path = false }, yojson]
 
 type round = {
@@ -63,6 +54,8 @@ type round = {
   table : play list;
   tricks : trick list;
   communications : communication list;
+  lost_tokens : int;
+  steered : Seat.t option;
   pending : pending option;
   tiles : tiles option;
   event : event option;
@@ -83,14 +76,15 @@ type action =
   | Deal of { settings : settings; seed : int }
   | End_round
   | Play of { seat : Seat.t; card : Card.t }
-  | Communicate of { seat : Seat.t; card : Card.t; position : position }
-  | Swap of { seat : Seat.t; target : Seat.t; card : Card.t; seed : int }
-  | Swap_for_scooter of {
+  | Communicate of {
       seat : Seat.t;
-      target : Seat.t;
       card : Card.t;
+      position : position;
       seed : int;
     }
+  | Offer_swap of { seat : Seat.t; target : Seat.t; card : Card.t }
+  | Return_swap of { seat : Seat.t; card : Card.t }
+  | Steer of { seat : Seat.t; lead : bool }
   | Choose of { seat : Seat.t; cards : Card.t list; seed : int }
   | Change_reserve of { seat : Seat.t; card : Card.t }
   | Draw_tiles of {
@@ -123,11 +117,12 @@ type error =
   | Not_highest_lowest_or_only
   | Already_communicated
   | No_tokens_left
-  | Swaps_disabled
+  | No_communication_here
+  | Holding_bicycle
+  | Not_the_driver
   | Cannot_swap_with_yourself
   | Communicated_card_must_stay
   | Guide_card_must_stay
-  | Nothing_to_swap
   | No_reserve_card
   | Same_player_twice
   | Tile_range_too_small
@@ -165,8 +160,10 @@ let trick_number round =
 let on_final_trick round =
   List.length round.tricks = total_tricks round - 1
 
-let leader round =
+let usual_leader round =
   match round.tricks with [] -> round.guide | trick :: _ -> trick.winner
+
+let leader round = Option.value round.steered ~default:(usual_leader round)
 
 let turn round =
   if finished round || Option.is_some round.pending then None
@@ -212,7 +209,33 @@ let winner (plays : play list) =
       best.seat
 
 let tokens = 3
-let tokens_left round = max 0 (tokens - List.length round.communications)
+
+let tokens_left round =
+  max 0 (tokens - List.length round.communications - round.lost_tokens)
+
+let is_machete card =
+  match Card.symbol card with
+  | Some Machete -> true
+  | Some (Scooter | Skis | Bicycle) | None -> false
+
+let is_bicycle card =
+  match Card.symbol card with
+  | Some Bicycle -> true
+  | Some (Scooter | Skis | Machete) | None -> false
+
+let machete_trick settings round =
+  let fails trick =
+    let cards = List.map (fun (p : play) -> p.card) trick.plays in
+    let total = List.fold_left (fun n (c : Card.t) -> n + c.value) 0 cards in
+    List.exists is_machete cards && (total = 15 || total = 16)
+  in
+  match settings.place with
+  | Space Machetes ->
+      List.rev round.tricks
+      |> List.mapi (fun i trick -> (i + 1, trick))
+      |> List.find_opt (fun (_, trick) -> fails trick)
+      |> Option.map fst
+  | Space _ | Special_stage -> None
 
 let positions hand (card : Card.t) =
   match card.suit with
@@ -250,7 +273,7 @@ let is_communicated round card =
     (fun (c : communication) -> Card.equal c.card card)
     round.communications
 
-let swappable round seat =
+let uncommunicated round seat =
   List.filter (fun c -> not (is_communicated round c)) (hand round seat)
 
 let cards_to_choose = function
@@ -258,7 +281,7 @@ let cards_to_choose = function
   | Jeep_cards -> 2
 
 let choosable round choice seat =
-  let preferred = swappable round seat in
+  let preferred = uncommunicated round seat in
   if List.length preferred >= cards_to_choose choice then preferred
   else hand round seat
 
@@ -298,33 +321,32 @@ let deal settings seed =
     | [] -> Seat.First
   in
   let removed, cards =
-    match settings.mode with
-    | Small_deck ->
+    match settings.place with
+    | Special_stage ->
         let removed, _ =
           Random_order.take 7 (Card.remove Card.guide cards)
         in
         (removed, Card.diff cards removed)
-    | Standard | Fog _ | Scooter | Helicopter_pass | Skis | Jeep | Paragliding
-      ->
-        ([], cards)
+    | Space _ -> ([], cards)
   in
   let hands, draw_pile =
-    match settings.mode with
-    | Fog size -> deal_fog (clamp 3 12 size) first cards
-    | Standard | Small_deck | Scooter | Helicopter_pass | Skis | Jeep
-    | Paragliding ->
-        (deal_around first cards, [])
+    match settings.place with
+    | Space (Fog size) -> deal_fog (clamp 1 12 size) first cards
+    | Space _ | Special_stage -> (deal_around first cards, [])
   in
   let hands = Seat.init (fun seat -> Card.sort (Seat.get hands seat)) in
   let holder card =
     List.find_opt (fun seat -> Card.mem card (Seat.get hands seat)) Seat.all
   in
   let pending =
-    match settings.mode with
-    | Scooter ->
-        Option.map (fun seat -> Scooter_swap seat) (holder Card.scooter)
-    | Paragliding -> Some (Choosing { choice = Reserve_card; picks = no_picks })
-    | Standard | Small_deck | Fog _ | Helicopter_pass | Skis | Jeep -> None
+    match settings.place with
+    | Space Scooter ->
+        Option.map
+          (fun holder -> Scooter_swap { holder; offer = None })
+          (holder Card.scooter)
+    | Space Paragliding ->
+        Some (Choosing { choice = Reserve_card; picks = no_picks })
+    | Space _ | Special_stage -> None
   in
   {
     guide = Option.value (holder Card.guide) ~default:first;
@@ -335,6 +357,8 @@ let deal settings seed =
     table = [];
     tricks = [];
     communications = [];
+    lost_tokens = 0;
+    steered = None;
     pending;
     tiles = None;
     event = None;
@@ -374,41 +398,40 @@ let draw_after_trick round =
   in
   { round with hands; draw_pile }
 
-let complete_trick mode round =
+let complete_trick place round =
   let plays = round.table in
   let round =
     {
       round with
       table = [];
       tricks = { winner = winner plays; plays } :: round.tricks;
+      steered = None;
       event = None;
     }
   in
   let played test = List.exists (fun (p : play) -> test p.card) plays in
   if finished round then round
   else
-    match mode with
-    | Fog _ -> draw_after_trick round
-    | Skis when played (Card.equal Card.skis) ->
+    match place with
+    | Space (Fog _) -> draw_after_trick round
+    | Space Skis when played (Card.equal Card.skis) ->
         {
           round with
           hands = pass_left round.hands round.hands;
           event = Some Hands_passed;
         }
-    | Helicopter_pass
+    | Space Helicopter
       when played (fun card -> Card.equal_suit card.suit Helicopter) ->
         let pending =
           Some (Choosing { choice = Helicopter_card; picks = no_picks })
         in
         { round with pending }
-    | Jeep when List.length round.tricks = 3 ->
+    | Space Jeep when List.length round.tricks = 3 ->
         let pending =
           Some (Choosing { choice = Jeep_cards; picks = no_picks })
         in
         { round with pending }
-    | Standard | Small_deck | Scooter | Helicopter_pass | Skis | Jeep
-    | Paragliding ->
-        round
+    | Space _ | Special_stage -> round
 
 (* Actions within a round *)
 
@@ -444,13 +467,19 @@ let play settings round seat card =
   in
   let round = { round with table = round.table @ [ { seat; card } ] } in
   if List.length round.table < List.length Seat.all then Ok round
-  else Ok (complete_trick settings.mode round)
+  else Ok (complete_trick settings.place round)
 
-let communicate settings round seat (card : Card.t) position =
-  let strict = settings.strict_communication in
-  let* () = check_playing round in
-  let* () = check ((not strict) || round.table = []) Trick_in_progress in
-  let* () = check ((not strict) || tokens_left round > 0) No_tokens_left in
+let may_communicate settings round seat =
+  let* () = check_between_tricks round in
+  let* () = check (tokens_left round > 0) No_tokens_left in
+  match settings.place with
+  | Space Paragliding -> Error No_communication_here
+  | Space Bicycle ->
+      check (not (List.exists is_bicycle (hand round seat))) Holding_bicycle
+  | Space _ | Special_stage -> Ok ()
+
+let communicate settings round seat (card : Card.t) position seed =
+  let* () = may_communicate settings round seat in
   let* () = check (Card.mem card (hand round seat)) Card_not_in_hand in
   let* () =
     check
@@ -463,52 +492,71 @@ let communicate settings round seat (card : Card.t) position =
       (List.mem position (positions (hand round seat) card))
       Not_highest_lowest_or_only
   in
-  Ok
-    {
-      round with
-      communications = round.communications @ [ { card; position } ];
-    }
+  let lands_on_green =
+    match settings.place with
+    | Space Storm ->
+        Random.State.bool (Random.State.make [| seed |])
+    | Space _ | Special_stage -> true
+  in
+  if lands_on_green then
+    Ok
+      {
+        round with
+        communications = round.communications @ [ { card; position } ];
+        event =
+          (match round.event with
+          | Some (Communication_failed _) -> None
+          | event -> event);
+      }
+  else
+    (* Nobody finds out which card it would have been. *)
+    Ok
+      {
+        round with
+        lost_tokens = round.lost_tokens + 1;
+        event = Some (Communication_failed seat);
+      }
 
-let pick_random seed cards =
-  match Random_order.shuffle seed cards with
-  | card :: _ -> Ok card
-  | [] -> Error Nothing_to_swap
-
-let swap settings round seat target card seed =
-  let* () = check settings.allow_swaps Swaps_disabled in
+let steer settings round seat lead =
   let* () = check_between_tricks round in
-  let* () = check (not (Seat.equal seat target)) Cannot_swap_with_yourself in
-  let* () = check (Card.mem card (hand round seat)) Card_not_in_hand in
   let* () =
-    check (not (is_communicated round card)) Communicated_card_must_stay
+    check
+      (equal_place settings.place (Space Dog_sled)
+      && Seat.equal settings.driver seat)
+      Not_the_driver
   in
-  let* other = pick_random seed (swappable round target) in
-  Ok
-    {
-      round with
-      hands = exchange round.hands (seat, card) (target, other);
-      event = Some (Cards_swapped (seat, target));
-    }
+  Ok { round with steered = (if lead then Some seat else None) }
 
-let swap_for_scooter round seat target card seed =
-  let* () =
-    match round.pending with
-    | Some (Scooter_swap actor) -> check (Seat.equal actor seat) Not_your_turn
-    | Some (Choosing _) | None -> Error No_special_action
-  in
-  let* () = check (not (Seat.equal seat target)) Cannot_swap_with_yourself in
+(** Any card but the guide's may be swapped for the scooter. *)
+let check_swappable round seat card =
   let* () = check (Card.mem card (hand round seat)) Card_not_in_hand in
-  let* () = check (not (Card.equal card Card.guide)) Guide_card_must_stay in
-  let* other =
-    pick_random seed (Card.remove Card.guide (swappable round target))
-  in
-  Ok
-    {
-      round with
-      hands = exchange round.hands (seat, card) (target, other);
-      pending = None;
-      event = Some (Scooter_swapped (seat, target));
-    }
+  check (not (Card.equal card Card.guide)) Guide_card_must_stay
+
+let offer_swap round seat target card =
+  match round.pending with
+  | Some (Scooter_swap { holder; offer = None }) ->
+      let* () = check (Seat.equal holder seat) Not_your_turn in
+      let* () = check (not (Seat.equal seat target)) Cannot_swap_with_yourself in
+      let* () = check_swappable round seat card in
+      let offer = Some (target, card) in
+      Ok { round with pending = Some (Scooter_swap { holder; offer }) }
+  | Some (Scooter_swap { offer = Some _; _ }) -> Error Already_chosen
+  | Some (Choosing _) | None -> Error No_special_action
+
+let return_swap round seat card =
+  match round.pending with
+  | Some (Scooter_swap { holder; offer = Some (target, offered) }) ->
+      let* () = check (Seat.equal target seat) Not_your_turn in
+      let* () = check_swappable round seat card in
+      Ok
+        {
+          round with
+          hands = exchange round.hands (holder, offered) (target, card);
+          pending = None;
+          event = Some (Scooter_swapped (holder, target));
+        }
+  | Some (Scooter_swap { offer = None; _ } | Choosing _) | None ->
+      Error No_special_action
 
 let resolve_choice round choice picks seed =
   let round = { round with pending = None } in
@@ -620,13 +668,15 @@ let apply room action =
         Ok { room with round = None }
     | Play { seat; card } ->
         in_round (fun round -> play room.settings round seat card)
-    | Communicate { seat; card; position } ->
+    | Communicate { seat; card; position; seed } ->
         in_round (fun round ->
-            communicate room.settings round seat card position)
-    | Swap { seat; target; card; seed } ->
-        in_round (fun round -> swap room.settings round seat target card seed)
-    | Swap_for_scooter { seat; target; card; seed } ->
-        in_round (fun round -> swap_for_scooter round seat target card seed)
+            communicate room.settings round seat card position seed)
+    | Offer_swap { seat; target; card } ->
+        in_round (fun round -> offer_swap round seat target card)
+    | Return_swap { seat; card } ->
+        in_round (fun round -> return_swap round seat card)
+    | Steer { seat; lead } ->
+        in_round (fun round -> steer room.settings round seat lead)
     | Choose { seat; cards; seed } ->
         in_round (fun round -> choose round seat cards seed)
     | Change_reserve { seat; card } ->

@@ -23,12 +23,12 @@ body {
   background: radial-gradient(circle at 50% 0%, #0f294a 0%, var(--bg-mid) 45%, var(--bg-deep) 100%);
   color: var(--text-main);
   min-height: 100vh;
-  line-height: 1.45;
-  padding: 12px;
+  line-height: 1.42;
+  padding: 10px 14px;
 }
 
 .container {
-  max-width: 1260px;
+  max-width: 1340px;
   margin: 0 auto;
 }
 
@@ -36,49 +36,49 @@ body {
   background: var(--panel-bg);
   border: 1px solid var(--panel-border);
   border-radius: 14px;
-  padding: 14px 18px;
-  margin-bottom: 12px;
+  padding: 12px 16px;
+  margin-bottom: 10px;
   box-shadow: 0 12px 32px rgba(0, 0, 0, 0.5);
   backdrop-filter: blur(8px);
 }
 
+.compact-header {
+  padding: 9px 16px;
+}
+
 h1 {
-  font-size: 1.35rem;
+  font-size: 1.25rem;
   font-weight: 800;
   letter-spacing: 0.01em;
   color: #fff;
-  display: flex;
-  align-items: center;
-  gap: 10px;
 }
 
 h2 {
-  font-size: 1.05rem;
+  font-size: 1.02rem;
   font-weight: 700;
-  margin-bottom: 10px;
+  margin-bottom: 8px;
   color: var(--accent-sky);
 }
 
 h3 {
-  font-size: 0.92rem;
+  font-size: 0.9rem;
   font-weight: 700;
-  margin-bottom: 6px;
+  margin-bottom: 4px;
   color: #e2e8f0;
 }
 
 .subtitle {
   color: var(--text-muted);
-  font-size: 0.83rem;
-  margin-top: 2px;
+  font-size: 0.81rem;
 }
 
 .badge {
   display: inline-flex;
   align-items: center;
-  gap: 6px;
-  font-size: 0.74rem;
+  gap: 5px;
+  font-size: 0.72rem;
   font-weight: 700;
-  padding: 4px 10px;
+  padding: 3px 9px;
   border-radius: 999px;
   background: rgba(45, 212, 191, 0.14);
   color: var(--accent-teal);
@@ -104,19 +104,49 @@ h3 {
 }
 
 /* =====================================================================
-   TALMUD-STYLE FOLIO LAYOUT (Side Margins Wrapping Center Game Table)
+   SIDE-BY-SIDE TOP BAR & EXTRA BANNERS
+   ===================================================================== */
+.top-bar-split {
+  display: grid;
+  grid-template-columns: 1fr auto;
+  gap: 12px;
+  align-items: center;
+}
+
+.top-bar-right {
+  display: flex;
+  flex-direction: column;
+  align-items: flex-end;
+  gap: 6px;
+}
+
+.extra-info-grid {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(300px, 1fr));
+  gap: 10px;
+  margin-bottom: 10px;
+}
+
+/* =====================================================================
+   TALMUD-STYLE 3-COLUMN WRAPPING TABLE (Left Seat | Center Table | Right Seat)
    ===================================================================== */
 .talmud-folio {
   display: grid;
-  grid-template-columns: 260px minmax(360px, 1fr) 260px;
-  gap: 12px;
+  grid-template-columns: 220px minmax(300px, 1fr) 220px;
+  gap: 10px;
   align-items: stretch;
-  margin-bottom: 12px;
+  margin-bottom: 10px;
 }
 
-@media (max-width: 960px) {
+@media (max-width: 680px) {
   .talmud-folio {
     grid-template-columns: 1fr;
+  }
+  .top-bar-split {
+    grid-template-columns: 1fr;
+  }
+  .top-bar-right {
+    align-items: flex-start;
   }
 }
 
@@ -125,14 +155,14 @@ h3 {
   display: flex;
   flex-direction: column;
   justify-content: space-between;
-  border-color: rgba(56, 189, 248, 0.22);
+  border-color: rgba(56, 189, 248, 0.24);
   background: rgba(8, 19, 38, 0.94);
   transition: border-color 0.2s ease, box-shadow 0.2s ease;
 }
 
 .folio-margin.active-turn {
   border-color: var(--accent-amber);
-  box-shadow: 0 0 22px rgba(251, 191, 36, 0.22);
+  box-shadow: 0 0 22px rgba(251, 191, 36, 0.24);
 }
 
 .folio-center {
@@ -140,14 +170,14 @@ h3 {
   display: flex;
   flex-direction: column;
   justify-content: space-between;
-  border: 1.5px solid rgba(56, 189, 248, 0.4);
+  border: 1.5px solid rgba(56, 189, 248, 0.42);
   background: radial-gradient(circle at 50% 50%, rgba(15, 41, 74, 0.95) 0%, rgba(7, 17, 34, 0.98) 100%);
 }
 
 .margin-seat-header {
   border-bottom: 1px solid rgba(148, 163, 184, 0.16);
-  padding-bottom: 8px;
-  margin-bottom: 10px;
+  padding-bottom: 7px;
+  margin-bottom: 8px;
 }
 
 .margin-comm-zone {
@@ -156,36 +186,39 @@ h3 {
   flex-direction: column;
   align-items: center;
   justify-content: center;
-  background: rgba(4, 13, 26, 0.5);
-  border: 1px dashed rgba(56, 189, 248, 0.18);
+  background: rgba(4, 13, 26, 0.52);
+  border: 1px dashed rgba(56, 189, 248, 0.2);
   border-radius: 10px;
-  padding: 10px;
-  min-height: 155px;
+  padding: 8px;
+  min-height: 150px;
   text-align: center;
 }
 
+/* Bottom Dock: Side-by-Side Table Cards + Fanned Hand */
 .bottom-hand-dock.active-turn {
   border-color: var(--accent-amber);
-  box-shadow: 0 0 22px rgba(251, 191, 36, 0.22);
+  box-shadow: 0 0 22px rgba(251, 191, 36, 0.24);
 }
 
-.my-dock-body {
-  display: flex;
+.my-dock-split {
+  display: grid;
+  grid-template-columns: auto 1fr;
+  gap: 16px;
   align-items: center;
-  justify-content: center;
-  gap: 22px;
-  flex-wrap: wrap;
   margin-top: 8px;
 }
 
 .my-table-cards {
   display: flex;
   align-items: center;
-  gap: 12px;
-  padding: 10px 14px;
+  justify-content: center;
+  gap: 10px;
+  padding: 8px 12px;
   background: rgba(4, 13, 26, 0.55);
-  border: 1px dashed rgba(56, 189, 248, 0.28);
+  border: 1px dashed rgba(56, 189, 248, 0.25);
   border-radius: 12px;
+  min-width: 120px;
+  min-height: 132px;
 }
 
 label {
@@ -203,9 +236,9 @@ select {
   background: rgba(4, 13, 26, 0.85);
   border: 1px solid rgba(56, 189, 248, 0.28);
   color: #fff;
-  padding: 10px 12px;
+  padding: 9px 11px;
   border-radius: 10px;
-  font-size: 0.92rem;
+  font-size: 0.9rem;
   outline: none;
 }
 
@@ -218,8 +251,8 @@ button {
   cursor: pointer;
   border: none;
   border-radius: 10px;
-  padding: 10px 16px;
-  font-size: 0.88rem;
+  padding: 9px 15px;
+  font-size: 0.86rem;
   font-weight: 700;
   transition: transform 0.12s ease, opacity 0.15s ease, box-shadow 0.15s ease;
 }
@@ -257,8 +290,8 @@ button:disabled {
 }
 
 .btn-sm {
-  padding: 6px 11px;
-  font-size: 0.77rem;
+  padding: 5px 10px;
+  font-size: 0.76rem;
   border-radius: 8px;
 }
 
@@ -273,7 +306,7 @@ button:disabled {
   display: flex;
   justify-content: space-between;
   align-items: center;
-  gap: 10px;
+  gap: 8px;
   flex-wrap: wrap;
 }
 
@@ -315,10 +348,10 @@ button:disabled {
 
 /* Saturated Playing Cards & Fanned Hand Layout */
 .playing-card {
-  width: 80px;
-  height: 114px;
+  width: 78px;
+  height: 112px;
   border-radius: 11px;
-  padding: 7px 8px;
+  padding: 6px 8px;
   display: inline-flex;
   flex-direction: column;
   justify-content: space-between;
@@ -359,8 +392,8 @@ button:disabled {
   justify-content: center;
   align-items: flex-end;
   flex-wrap: wrap;
-  padding: 16px 12px 6px 26px;
-  min-height: 136px;
+  padding: 14px 10px 4px 24px;
+  min-height: 132px;
 }
 
 .hand-fan .playing-card {
@@ -398,13 +431,13 @@ button:disabled {
   display: flex;
   justify-content: space-between;
   align-items: center;
-  font-size: 1.12rem;
+  font-size: 1.1rem;
   line-height: 1;
 }
 
 .card-watermark {
   text-align: center;
-  font-size: 1.9rem;
+  font-size: 1.85rem;
   line-height: 1;
   opacity: 0.92;
   filter: drop-shadow(0 2px 4px rgba(0, 0, 0, 0.35));
@@ -414,7 +447,7 @@ button:disabled {
   display: flex;
   justify-content: space-between;
   align-items: center;
-  font-size: 0.7rem;
+  font-size: 0.68rem;
   text-transform: uppercase;
   letter-spacing: 0.04em;
   opacity: 0.95;
@@ -426,9 +459,9 @@ button:disabled {
   transform: translateX(-50%);
   background: #10b981;
   color: #022c22;
-  font-size: 0.64rem;
+  font-size: 0.62rem;
   font-weight: 900;
-  padding: 2px 7px;
+  padding: 2px 6px;
   border-radius: 999px;
   border: 1.5px solid #ffffff;
   box-shadow: 0 2px 6px rgba(0, 0, 0, 0.5);
@@ -442,15 +475,15 @@ button:disabled {
 
 /* Center Trick Arena */
 .trick-arena {
-  min-height: 195px;
+  min-height: 190px;
   background: radial-gradient(circle, rgba(56, 189, 248, 0.16) 0%, rgba(4, 13, 26, 0.78) 80%);
   border: 1px solid rgba(56, 189, 248, 0.28);
   border-radius: 16px;
-  padding: 20px;
+  padding: 18px;
   display: flex;
   justify-content: center;
   align-items: center;
-  gap: 24px;
+  gap: 22px;
   flex-wrap: wrap;
 }
 
@@ -458,15 +491,15 @@ button:disabled {
   display: flex;
   flex-direction: column;
   align-items: center;
-  gap: 7px;
+  gap: 6px;
 }
 
 .trick-slot-name {
-  font-size: 0.8rem;
+  font-size: 0.78rem;
   font-weight: 700;
   color: #cbd5e1;
   background: rgba(15, 23, 42, 0.85);
-  padding: 2px 10px;
+  padding: 2px 9px;
   border-radius: 999px;
   border: 1px solid rgba(148, 163, 184, 0.25);
 }
@@ -483,9 +516,9 @@ button:disabled {
   display: inline-flex;
   align-items: center;
   gap: 5px;
-  padding: 4px 9px;
+  padding: 3px 8px;
   border-radius: 999px;
-  font-size: 0.72rem;
+  font-size: 0.71rem;
   font-weight: 700;
 }
 
@@ -505,32 +538,32 @@ button:disabled {
   background: rgba(251, 191, 36, 0.14);
   border: 1px solid rgba(251, 191, 36, 0.4);
   color: #fde68a;
-  padding: 10px 14px;
+  padding: 9px 14px;
   border-radius: 10px;
-  font-size: 0.86rem;
-  margin-bottom: 12px;
+  font-size: 0.84rem;
+  margin-bottom: 10px;
 }
 
 .banner-error {
   background: rgba(244, 63, 94, 0.16);
   border: 1px solid rgba(244, 63, 94, 0.45);
   color: #fecdd3;
-  padding: 10px 14px;
+  padding: 9px 14px;
   border-radius: 10px;
-  font-size: 0.86rem;
-  margin-bottom: 12px;
+  font-size: 0.84rem;
+  margin-bottom: 10px;
 }
 
 /* Secret Number Tiles */
 .number-tile {
   display: inline-flex;
   align-items: center;
-  gap: 10px;
+  gap: 8px;
   background: linear-gradient(135deg, #581c87, #3b0764);
   border: 2px solid #c084fc;
   color: #f3e8ff;
   border-radius: 12px;
-  padding: 8px 14px;
+  padding: 6px 12px;
   font-weight: 800;
   box-shadow: 0 6px 16px rgba(0, 0, 0, 0.45);
 }
@@ -539,12 +572,12 @@ button:disabled {
   display: inline-flex;
   align-items: center;
   justify-content: center;
-  width: 34px;
-  height: 34px;
+  width: 30px;
+  height: 30px;
   border-radius: 8px;
   background: #f3e8ff;
   color: #3b0764;
-  font-size: 1.2rem;
+  font-size: 1.1rem;
   font-weight: 900;
 }
 

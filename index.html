@@ -120,10 +120,10 @@
       </div>
     </div>
 
-    <!-- ACTIVE GAME VIEW -->
+    <!-- ACTIVE GAME VIEW (TALMUD-STYLE WRAPPING TABLE LAYOUT) -->
     <div id="gameView" class="hidden">
-      <!-- Top Status Bar -->
-      <div class="panel space-between">
+      <!-- Top Margin Bar: Round Info, Tokens & Actions -->
+      <div class="panel space-between top-margin-bar">
         <div>
           <div class="flex-row">
             <span class="badge" id="activeModeBadge">Standard Round</span>
@@ -134,15 +134,16 @@
         </div>
 
         <div class="flex-row">
+          <div id="sharedTokensDisplay" class="flex-row"></div>
           <div id="localSeatSwitcherGame" class="flex-row"></div>
           <button class="btn-ghost btn-sm" onclick="openLastTrickModal()">👁️ Last Trick</button>
-          <button class="btn-ghost btn-sm" onclick="openTileDrawModal()">🎲 Draw Tiles</button>
+          <button class="btn-ghost btn-sm" onclick="openTileDrawModal()">🎲 Tiles</button>
           <button id="btnTransferModal" class="btn-amber btn-sm" onclick="openTransferModal()">⇄ Transfer</button>
           <button class="btn-ghost btn-sm" onclick="returnToSetup()">New Round</button>
         </div>
       </div>
 
-      <!-- Secret 2-Player Tile Draw Panel -->
+      <!-- Secret 2-Player Tile Draw Banner -->
       <div id="secretTilePanel" class="panel hidden" style="border-color: rgba(168, 85, 247, 0.55); background: rgba(24, 15, 48, 0.94);">
         <div class="space-between">
           <div>
@@ -163,50 +164,53 @@
         <div id="removedCardsList" class="flex-row"></div>
       </div>
 
-      <!-- Shared Communication Tokens & Public Communicated Cards -->
-      <div class="panel">
-        <div class="space-between">
-          <div>
-            <h3>📡 Communication Tokens & Communicated Cards</h3>
-            <div class="subtitle">Use a green token <strong>before</strong> a trick starts (never during a trick, never on Helicopters).</div>
-          </div>
-          <div id="sharedTokensDisplay" class="flex-row"></div>
-        </div>
-        <div id="publicCommArea" class="grid-3" style="margin-top:10px;"></div>
-      </div>
-
-      <!-- Special Stage Space Prompt -->
+      <!-- Interactive Stage-Space / Pending Card Selection Prompt (Jeep / Scooter / Paragliding / Incoming Swap) -->
       <div id="specialActionPanel" class="panel hidden" style="border-color:#fbbf24;">
-        <h3 style="color:#fbbf24;">Special Stage Space Action</h3>
+        <h3 id="specialActionTitle" style="color:#fbbf24;">Special Action Required</h3>
         <p id="specialActionDesc" class="subtitle" style="margin-bottom:10px;"></p>
-        <div id="specialActionControls" class="flex-row"></div>
+        <div id="specialActionPicker" class="modal-card-grid"></div>
+        <div id="specialActionControls" class="flex-row" style="margin-top:8px;"></div>
       </div>
 
-      <!-- Opponents Strip -->
-      <div id="opponentsArea" class="grid-2" style="margin-bottom:14px;"></div>
+      <!-- TALMUD-STYLE WRAPPING FOLIO: Left Margin (Left Seat), Center Core (Trick Table), Right Margin (Right Seat) -->
+      <div class="talmud-folio">
+        <!-- Left Commentary Column: Opponent to Your Left -->
+        <aside id="leftSeatColumn" class="folio-margin panel"></aside>
 
-      <!-- Center Trick Table -->
-      <div class="panel">
-        <div class="space-between">
-          <h3 id="turnPromptTitle">Center Trick</h3>
-          <span id="leadSuitBadge" class="badge">Any Suit May Lead</span>
-        </div>
-        <div id="trickTable" class="trick-arena"></div>
+        <!-- Center Mishnah/Gemara Core: The Trick Table -->
+        <main class="folio-center panel">
+          <div class="space-between" style="margin-bottom:8px;">
+            <h3 id="turnPromptTitle" style="font-size:1rem;">Center Trick Table</h3>
+            <span id="leadSuitBadge" class="badge">Any Suit May Lead</span>
+          </div>
+          <div id="trickTable" class="trick-arena"></div>
+          <div id="tableFooterHint" class="subtitle" style="text-align:center;margin-top:6px;">
+            Highest card of opening suit wins, unless a Helicopter trump is played.
+          </div>
+        </main>
+
+        <!-- Right Commentary Column: Opponent to Your Right -->
+        <aside id="rightSeatColumn" class="folio-margin panel"></aside>
       </div>
 
-      <!-- Your Fanned Hand -->
-      <div class="panel" id="myHandPanel">
+      <!-- Bottom Margin Footnote: Your Communicated Card & Fanned Hand Dock -->
+      <div class="panel bottom-hand-dock" id="myHandPanel">
         <div class="space-between">
-          <div>
-            <h3 id="mySeatHeader">Your Hand</h3>
-            <div class="subtitle">Click a highlighted card to play it, or communicate before a trick begins.</div>
+          <div class="flex-row">
+            <h3 id="mySeatHeader" style="margin-bottom:0;">Your Hand</h3>
+            <span id="myTurnPill" class="badge amber hidden">YOUR TURN</span>
           </div>
           <div class="flex-row">
             <button id="btnOpenComm" class="btn-emerald btn-sm" onclick="openCommModal()">📡 Communicate Card</button>
           </div>
         </div>
-        <div id="myReserveArea" class="hidden" style="margin-top:10px;"></div>
-        <div id="myHandCards" class="hand-fan"></div>
+
+        <div class="my-dock-body">
+          <!-- Your Publicly Communicated Card & Paragliding Reserve -->
+          <div id="myTableCardsArea" class="my-table-cards hidden"></div>
+          <!-- Your Fanned Hand -->
+          <div id="myHandCards" class="hand-fan"></div>
+        </div>
       </div>
     </div>
   </div>
@@ -253,7 +257,7 @@
     <div class="modal-card">
       <h2>📡 Communicate a Color Card</h2>
       <p class="subtitle">
-        Choose one color card (never a Helicopter). It must be your <strong>Highest</strong>, <strong>Lowest</strong>, or <strong>Only</strong> card of that suit. A Reminder tag stays on the card until played.
+        Choose one color card (never a Helicopter). It must currently be your <strong>Highest</strong>, <strong>Lowest</strong>, or <strong>Only</strong> card of that suit.
       </p>
       <div id="commEligibleCards" class="modal-card-grid"></div>
       <div id="commPositionChoice" class="hidden" style="margin-bottom:14px;">
@@ -269,18 +273,18 @@
     <div class="modal-card">
       <h2>⇄ Transfer or Swap a Card</h2>
       <p class="subtitle" style="margin-bottom:10px;">
-        Select a card from your hand and a crewmate to transfer it to (allowed before a trick starts).
+        Pick any card from your hand and choose whether to give it directly or request a 1-for-1 card swap where your crewmate chooses which card to send back.
       </p>
       <label>1. Recipient Crewmate</label>
       <select id="transferTargetSelect" style="margin-bottom:10px;"></select>
 
       <label>2. Transfer Type</label>
       <select id="transferModeSelect" style="margin-bottom:10px;">
-        <option value="give">Give 1 Card to Crewmate</option>
-        <option value="swap_random">1-for-1 Swap (Exchange with 1 random card from their hand)</option>
+        <option value="give">Give Selected Card Directly</option>
+        <option value="swap_choose">2-Way Swap (Recipient picks which card to send back)</option>
       </select>
 
-      <label>3. Select Card from Your Hand</label>
+      <label>3. Click the Card from Your Hand to Send</label>
       <div id="transferHandList" class="modal-card-grid"></div>
 
       <div class="flex-row">

@@ -24,7 +24,7 @@ export ac_cv_func_pipe2=no ac_cv_func_dup3=no
 ```sh
 dune build --watch       # rebuild whenever a file is saved
 python3 dev/server.py    # in another terminal: http://localhost:8000
-dune test                # no browser needed, about 45 seconds
+dune test                # no browser needed, about two minutes
 ```
 
 The local server keeps rooms in its own memory, so it never touches real games.
@@ -36,7 +36,7 @@ local server also offers "Test Alone", where you play every hand yourself.
 
 | Folder  | What it does |
 | ------- | ------------ |
-| `rules` | The game itself. `Game.apply` takes a room and an action and gives the new room, or the reason it isn't allowed. `task.ml` lists the 104 task cards, each with a function that judges it. |
+| `rules` | The game itself. `Game.apply` takes a room and an action and gives the new room, or the reason it isn't allowed. `task.ml` lists the 104 task cards, each with a function that judges it, `stage.ml` the nine special stages, and `logbook.ml` the paths of the others. `task_piles.ml` and `journey.ml` keep track of the task cards and the two markers. |
 | `sync`  | Saves and loads rooms. If two people act at once, the second action is applied again on top of the first. |
 | `app`   | The screens. `state.ml` is the model and its updates, `view.ml` the pages, and `text.ml` all the wording. |
 | `web`   | Connects `app` to the browser. The database address is in `web/static/index.html`. |

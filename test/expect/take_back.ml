@@ -46,6 +46,8 @@ let game ?(tellable = true) () =
   World.settle world clients;
   (* What counts is the choice of whoever deals. *)
   press a "↩️ Take-Backs: Off";
+  set_place a (Space Train);
+  set_task a "";
   press a "🃏 Deal Cards & Start Round";
   World.settle world clients;
   let r = round a in

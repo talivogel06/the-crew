@@ -1,4 +1,6 @@
-type place = Space of Space.t | Special_stage
+type place =
+  | Space of Space.t
+  | Special_stage of { stage : int; task : int }
 [@@deriving eq, show { with_path = false }, yojson]
 
 type task = Numbered of { number : int; takers : Seat.t list } | Written of string
@@ -12,12 +14,18 @@ type settings = {
   driver : Seat.t;
   task : task;
   take_backs : bool;
+  on_journey : bool; [@default false]
 }
 [@@deriving eq, show { with_path = false }, yojson]
 
 let default_settings =
-  
-  { place = Space Train; driver = First; task = Written ""; take_backs = false }
+  {
+    place = Space Train;
+    driver = First;
+    task = Written "";
+    take_backs = false;
+    on_journey = false;
+  }
 
 type player = { id : string; name : string }
 [@@deriving eq, show { with_path = false }, yojson]
@@ -43,6 +51,8 @@ type pending =
   | Questions
   | Scooter_swap of { holder : Seat.t; offer : (Seat.t * Card.t) option }
   | Choosing of { choice : choice; picks : Card.t list Seat.each }
+  | Picking_leader
+  | Deciding
 [@@deriving eq, show { with_path = false }, yojson]
 
 type event =
@@ -80,6 +90,9 @@ type round = {
   guess : Card.t option;
   event : event option;
   keep_playing : bool; [@default false]
+  decisions : (int * Stage.decision) list; [@default []]
+  river : int; [@default 0]
+  dealt : int; [@default 1]
   undo : round option;
 }
 [@@deriving eq, show { with_path = false }, yojson]
@@ -89,6 +102,8 @@ type room = {
   crew : player list;
   settings : settings;
   results : past_round list;
+  task_piles : Task_piles.t option; [@default None]
+  journey : Journey.t option; [@default None]
   round : round option;
 }
 [@@deriving eq, show { with_path = false }, yojson]
@@ -99,9 +114,21 @@ type action =
   | Add_crewmate
   | Add_ghost of { after : Seat.t }
   | Remove_ghost
+  | Arrange of string list
+  | Shuffle_tasks of { easy_first : bool; seed : int }
+  | Draw_task of { number : int; seed : int }
+  | Put_back_task of int
+  | Discard_task of int
+  | New_stage of { piles : int; seed : int }
+  | Start_stage of { stage : int; route : int; seed : int }
+  | Change_route of { route : int; seed : int }
+  | Place_markers of { at : int; time_left : int }
   | Deal of { settings : settings; seed : int }
   | End_round
   | Keep_playing
+  | Pick_leader of Seat.t
+  | Decide of { trick : int; decision : Stage.decision }
+  | Deal_again of { seed : int }
   | Play of { seat : Seat.t; card : Card.t }
   | Communicate of {
       seat : Seat.t;
@@ -159,6 +186,11 @@ type error =
   | Needs_two_players
   | Ghost_cannot_communicate
   | Cannot_take_back
+  | No_such_stage
+  | No_more_deals
+  | Crew_changed
+  | Piles_changed
+  | Markers_moved
 [@@deriving show { with_path = false }]
 
 let ( let* ) = Result.bind
@@ -167,7 +199,8 @@ let check condition error = if condition then Ok () else Error error
 (* Questions *)
 
 let create player =
-  { rev = 0; crew = [ player ]; settings = default_settings; results = []; round = None }
+  { rev = 0; crew = [ player ]; settings = default_settings; results = []; task_piles = None;
+    journey = None; round = None }
 
 let seat_of room id =
   List.find_opt
@@ -261,14 +294,23 @@ let machete_trick settings round =
       |> List.mapi (fun i trick -> (i + 1, trick))
       |> List.find_opt (fun (_, trick) -> fails trick)
       |> Option.map fst
-  | Space _ | Special_stage -> None
+  | Space _ | Special_stage _ -> None
 
 (* The task *)
 
+let challenge settings =
+  match settings.place with
+  | Space _ -> None
+  | Special_stage { stage; task } ->
+      Option.bind (Stage.find stage) (fun found ->
+          Option.map
+            (fun challenge -> (found, challenge))
+            (Stage.challenge found task))
+
 let task settings =
-  match settings.task with
-  | Numbered { number; _ } -> Task.find number
-  | Written _ -> None
+  match (settings.place, settings.task) with
+  | Space _, Numbered { number; _ } -> Task.find number
+  | Space _, Written _ | Special_stage _, _ -> None
 
 let guide settings round =
   match task settings with
@@ -335,15 +377,33 @@ let face_up round =
 let is_prepared round =
   let preparing = function
     | Voting _ | Picking_taker _ | Questions -> true
-    | Scooter_swap _ | Choosing _ -> false
+    | Scooter_swap _ | Choosing _ | Picking_leader | Deciding -> false
   in
   not (List.exists preparing round.pending)
+
+let progress settings round =
+  let deals (stage : Stage.t) = stage.deals in
+  Option.map
+    (fun (stage, (challenge : Stage.challenge)) ->
+      challenge.progress
+        {
+          tricks = List.rev round.tricks;
+          total_tricks = total_tricks round;
+          removed = round.removed;
+          decisions = round.decisions;
+          start = round.river;
+          last_deal = round.dealt >= deals stage;
+        })
+    (challenge settings)
 
 let verdict settings round : Task.verdict option =
   if Option.is_some (machete_trick settings round) then Some Failed
   else
     match task settings with
-    | None -> None
+    | None ->
+        Option.map
+          (fun (p : Stage.progress) -> p.verdict)
+          (progress settings round)
     | Some _ when not (is_prepared round) -> Some (Undecided { points = None })
     | Some task -> (
         let record : Task.record =
@@ -431,6 +491,7 @@ let waiting_for settings round =
   | Scooter_swap { offer = Some (target, _); _ } :: _ -> [ target ]
   | Choosing { choice; picks } :: _ ->
       List.filter (fun s -> Seat.get picks s = []) (choosers round choice)
+  | (Picking_leader | Deciding) :: _ -> people round
 
 (** Ghost only takes part in a swap that Ghost starts. *)
 let swap_targets round seat =
@@ -530,11 +591,16 @@ let preparation place (task : Task.t option) ~ghost ~guide ~holder =
         |> List.map (fun holder -> Scooter_swap { holder; offer = None })
     | Space Paragliding ->
         [ Choosing { choice = Reserve_card; picks = no_picks } ]
-    | Space _ | Special_stage -> []
+    | Special_stage { stage; _ } -> (
+        match Stage.find stage with
+        | Some { picks_leader = true; _ } -> [ Picking_leader ]
+        | Some _ | None -> [])
+    | Space _ -> []
   in
   voting @ questions @ space
 
-let rec deal ?ghost settings seed =
+(** [guide] is for dealing again in the middle of an attempt. *)
+let rec deal ?ghost ?guide:same_guide settings seed =
   let task = task settings in
   let removes_card, redeals, questions =
     match task with
@@ -557,15 +623,11 @@ let rec deal ?ghost settings seed =
       (Seat.from first)
   in
   let removed, cards =
-    match settings.place with
-    | Special_stage when not with_ghost ->
-        (* A card removed unseen is one of the seven, so hands stay even. *)
-        let count = if removes_card then 6 else 7 in
-        let removed, _ =
-          Random_order.take count (Card.remove Card.guide cards)
-        in
+    match challenge settings with
+    | Some ({ removes_seven = true; _ }, _) when not with_ghost ->
+        let removed, _ = Random_order.take 7 (Card.remove Card.guide cards) in
         (removed, Card.diff cards removed)
-    | Space _ | Special_stage -> ([], cards)
+    | Some _ | None -> ([], cards)
   in
   let hidden =
     if not removes_card then None
@@ -586,7 +648,7 @@ let rec deal ?ghost settings seed =
     match settings.place with
     | Space (Fog size) ->
         deal_fog ~guided ~with_ghost (clamp 1 12 size) people cards
-    | Space _ | Special_stage -> (deal_around people cards, [])
+    | Space _ | Special_stage _ -> (deal_around people cards, [])
   in
   let hands =
     Option.fold ghost ~none:hands ~some:(fun seat ->
@@ -597,7 +659,10 @@ let rec deal ?ghost settings seed =
     List.find_opt (fun seat -> Card.mem card (Seat.get hands seat)) Seat.all
   in
   let guide =
-    if guided then Option.value (holder Card.guide) ~default:first else first
+    match same_guide with
+    | Some guide -> guide
+    | None when guided -> Option.value (holder Card.guide) ~default:first
+    | None -> first
   in
   let takers =
     match (settings.task, task, Task.scout ~guide ~ghost) with
@@ -612,7 +677,8 @@ let rec deal ?ghost settings seed =
       (fun (card : Card.t) -> Card.equal_suit card.suit Helicopter)
       (Seat.get hands guide)
   in
-  if redeals && List.length helicopters = 4 then deal ?ghost settings (seed + 1)
+  if redeals && List.length helicopters = 4 then
+    deal ?ghost ?guide:same_guide settings (seed + 1)
   else
     {
       guide;
@@ -638,6 +704,9 @@ let rec deal ?ghost settings seed =
       guess = None;
       event = None;
       keep_playing = false;
+      decisions = [];
+      river = 0;
+      dealt = 1;
       undo = None;
     }
 
@@ -719,7 +788,7 @@ let draw_after_trick round =
   in
   { round with hands; draw_pile }
 
-let complete_trick place round =
+let complete_trick settings round =
   let plays = round.table in
   let round =
     {
@@ -732,7 +801,18 @@ let complete_trick place round =
     |> reveal_piles
   in
   let played test = List.exists (fun (p : play) -> test p.card) plays in
-  if finished round then round
+  let place =
+    match challenge settings with
+    | Some (_, { passes_helicopters = true; _ }) -> Space Helicopter
+    | Some _ | None -> settings.place
+  in
+  let asks =
+    match progress settings round with
+    | Some { ask; _ } -> Option.is_some ask
+    | None -> false
+  in
+  if asks then { round with pending = [ Deciding ] }
+  else if finished round then round
   else
     match place with
     | Space (Fog _) -> draw_after_trick round
@@ -747,7 +827,7 @@ let complete_trick place round =
     | Space Jeep when List.length round.tricks = 3 ->
         let pending = [ Choosing { choice = Jeep_cards; picks = no_picks } ] in
         { round with pending }
-    | Space _ | Special_stage -> round
+    | Space _ | Special_stage _ -> round
 
 (* Actions within a round *)
 
@@ -785,7 +865,7 @@ let play settings round seat card =
   in
   let round = { round with table = round.table @ [ { seat; card } ] } in
   if List.length round.table < List.length Seat.all then Ok round
-  else Ok (complete_trick settings.place round)
+  else Ok (complete_trick settings round)
 
 let task_lets_communicate settings round seat =
   let is_taker = List.exists (Seat.equal seat) round.takers in
@@ -806,7 +886,7 @@ let check_may_talk settings round seat =
   | Space Paragliding -> Error No_communication_here
   | Space Bicycle ->
       check (not (List.exists is_bicycle (hand round seat))) Holding_bicycle
-  | Space _ | Special_stage -> Ok ()
+  | Space _ | Special_stage _ -> Ok ()
 
 let may_communicate settings round seat =
   let* () = check_between_tricks round in
@@ -834,7 +914,7 @@ let tell settings round seat (card : Card.t) position seed =
     match settings.place with
     | Space Storm ->
         Random.State.bool (Random.State.make [| seed |])
-    | Space _ | Special_stage -> true
+    | Space _ | Special_stage _ -> true
   in
   if lands_on_green then
     Ok
@@ -870,7 +950,7 @@ let last_play round =
       | play :: _, _ -> Some (play, Some before)
       | [], trick :: _ when not (finished round) ->
           let nothing_new =
-            round.pending = []
+            (round.pending = [] || round.pending = [ Deciding ])
             && Option.is_none round.event
             && List.equal Card.equal round.draw_pile before.draw_pile
             && List.equal equal_pile round.piles before.piles
@@ -933,7 +1013,9 @@ let offer_swap round seat target card =
       let offer = Some (target, card) in
       Ok { round with pending = Scooter_swap { holder; offer } :: rest }
   | Scooter_swap { offer = Some _; _ } :: _ -> Error Already_chosen
-  | (Choosing _ | Voting _ | Picking_taker _ | Questions) :: _ | [] ->
+  | ( Choosing _ | Voting _ | Picking_taker _ | Questions | Picking_leader
+    | Deciding )
+    :: _ | [] ->
       Error No_special_action
 
 let return_swap round seat card =
@@ -950,7 +1032,8 @@ let return_swap round seat card =
           event = Some (Scooter_swapped (holder, target));
         }
   | ( Scooter_swap { offer = None; _ }
-    | Choosing _ | Voting _ | Picking_taker _ | Questions )
+    | Choosing _ | Voting _ | Picking_taker _ | Questions | Picking_leader
+    | Deciding )
     :: _
   | [] ->
       Error No_special_action
@@ -983,7 +1066,9 @@ let resolve_choice round choice picks seed =
 
 let choose round seat cards seed =
   match round.pending with
-  | (Scooter_swap _ | Voting _ | Picking_taker _ | Questions) :: _ | [] ->
+  | ( Scooter_swap _ | Voting _ | Picking_taker _ | Questions | Picking_leader
+    | Deciding )
+    :: _ | [] ->
       Error No_special_action
   | Choosing { choice; picks } :: rest ->
       let choosers = choosers round choice in
@@ -1057,7 +1142,9 @@ let vote settings round seat willing =
                 pending = again @ rest;
                 event = Some Nobody_volunteered;
               })
-  | (Scooter_swap _ | Choosing _ | Picking_taker _ | Questions) :: _ | [] ->
+  | ( Scooter_swap _ | Choosing _ | Picking_taker _ | Questions
+    | Picking_leader | Deciding )
+    :: _ | [] ->
       Error No_special_action
 
 let pick_taker round seat taker =
@@ -1066,7 +1153,9 @@ let pick_taker round seat taker =
       let* () = check (Seat.equal seat round.guide) Not_your_turn in
       let* () = check (List.mem taker volunteers) Not_a_choice in
       Ok { round with takers = [ taker ]; pending = rest }
-  | (Scooter_swap _ | Choosing _ | Voting _ | Questions) :: _ | [] ->
+  | ( Scooter_swap _ | Choosing _ | Voting _ | Questions | Picking_leader
+    | Deciding )
+    :: _ | [] ->
       Error No_special_action
 
 let answer settings round seat question answer =
@@ -1091,11 +1180,49 @@ let answer settings round seat question answer =
   | Questions :: _, None -> Error Already_chosen
   | _ -> Error No_special_action
 
+(** Anyone may press the button, once the crew has talked it over. *)
+let pick_leader round seat =
+  match round.pending with
+  | Picking_leader :: rest -> Ok { round with steered = Some seat; pending = rest }
+  | _ -> Error No_special_action
+
+let decide settings round trick decision =
+  match (round.pending, progress settings round, round.tricks) with
+  | Deciding :: rest, Some { ask = Some ask; _ }, latest :: _ ->
+      (* Two people may press at the same time. *)
+      let* () = check (trick = List.length round.tricks) Already_chosen in
+      let* () = check (Stage.allows ask latest decision) Not_a_choice in
+      let decisions = round.decisions @ [ (trick, decision) ] in
+      Ok { round with decisions; pending = rest }
+  | _ -> Error No_special_action
+
+let may_deal_again settings round =
+  match challenge settings with
+  | Some ({ deals; _ }, _) ->
+      round.dealt < deals && round.table = [] && round.pending = []
+      && not (is_decided settings round)
+  | None -> false
+
+(** Shuffle and deal all the cards again, as part of the same attempt. The
+    guide stays the same. *)
+let deal_again settings round seed =
+  let* () = check (may_deal_again settings round) No_more_deals in
+  let river =
+    match progress settings round with Some p -> p.position | None -> 0
+  in
+  let fresh = deal ?ghost:round.ghost ~guide:round.guide settings seed in
+  Ok { fresh with river; dealt = round.dealt + 1 }
+
 let guess round card =
   let* () = check (Option.is_some round.hidden) No_special_action in
   let* () = check (finished round) Tricks_left in
   let* () = check (Option.is_none round.guess) Already_chosen in
   Ok { round with guess = Some card }
+
+let check_place settings =
+  match settings.place with
+  | Space _ -> Ok ()
+  | Special_stage _ -> check (Option.is_some (challenge settings)) No_such_stage
 
 let check_task ~ghost task =
   match task with
@@ -1114,6 +1241,85 @@ let check_task ~ghost task =
             (List.length takers = wanted && List.length distinct = wanted)
             (Wrong_takers wanted))
 
+(* Rooms *)
+
+(** Every attempt at this stage so far, oldest first. *)
+let attempts room stage =
+  List.rev room.results
+  |> List.filter_map (fun { place; spaces; _ } ->
+         match place with
+         | Special_stage x when x.stage = stage -> Some (x.task, spaces > 0)
+         | Special_stage _ | Space _ -> None)
+
+let standing room number =
+  Option.map
+    (fun stage -> Stage.standing stage (attempts room number))
+    (Stage.find number)
+
+(** A stage goes on with its next open task, or begins again. *)
+let stage_place room stage =
+  let task =
+    match standing room stage with Some { next = Some (t, _); _ } -> t | _ -> 0
+  in
+  Special_stage { stage; task }
+
+(** Where the next round takes place, if the crew is following the logbook. *)
+let next_place room =
+  Option.bind room.journey (fun (journey : Journey.t) ->
+      match Stage.find journey.stage with
+      | Some _ -> Some (stage_place room journey.stage)
+      | None -> Option.map (fun s -> Space s) (Journey.space journey))
+
+(** Any task of a special stage may be next. *)
+let is_next_place room place =
+  match (next_place room, place) with
+  | Some (Special_stage a), Special_stage b -> a.stage = b.stage
+  | Some next, _ -> equal_place next place
+  | None, _ -> false
+
+(** Choose the number of task piles for this route. A task that was waiting to
+    be played goes back. *)
+let set_out_piles ~same_stage ~seed room (journey : Journey.t) =
+  let piles =
+    match Journey.route journey with Some route -> route.piles | None -> 2
+  in
+  let change (t : Task_piles.t) =
+    if same_stage && List.length t.piles = piles then t
+    else
+      let t =
+        match t.drawn with
+        | Some { number; _ } ->
+            Option.value (Task_piles.put_back number t) ~default:t
+        | None -> t
+      in
+      Option.value (Task_piles.new_stage ~piles ~seed t) ~default:t
+  in
+  {
+    room with
+    journey = Some journey;
+    task_piles = Option.map change room.task_piles;
+  }
+
+let start_stage room stage route seed =
+  let* () = check (Option.is_none room.round) Round_in_progress in
+  let scores = Option.map (fun (j : Journey.t) -> j.scores) room.journey in
+  match Journey.start ?scores ~stage ~route () with
+  | None -> Error No_such_stage
+  | Some journey -> Ok (set_out_piles ~same_stage:false ~seed room journey)
+
+let change_route room route seed =
+  let* () = check (Option.is_none room.round) Round_in_progress in
+  match room.journey with
+  | Some journey when Journey.may_take journey route ->
+      Ok (set_out_piles ~same_stage:true ~seed room { journey with route })
+  | Some _ | None -> Error Markers_moved
+
+let place_markers room at time_left =
+  let* () = check (Option.is_none room.round) Round_in_progress in
+  match Option.bind room.journey (Journey.place ~at ~time_left) with
+  | Some journey -> Ok { room with journey = Some journey }
+  | None -> Error Markers_moved
+
 (** [result] counts the results so far, so that two players recording the same
     round can't record it twice, even if the next round has begun. *)
 let finish room result spaces =
@@ -1121,9 +1327,23 @@ let finish room result spaces =
   let* () = check (Option.is_some room.round) No_round in
   let { place; task; _ } = room.settings in
   let results = { place; task; spaces = max 0 spaces } :: room.results in
-  Ok { room with results; round = None }
-
-(* Rooms *)
+  let task_piles =
+    match task with
+    | Numbered { number; _ } ->
+        Option.map (Task_piles.finish number) room.task_piles
+    | Written _ -> room.task_piles
+  in
+  let room = { room with results; task_piles; round = None } in
+  let move (journey : Journey.t) =
+    match place with
+    | _ when not room.settings.on_journey -> journey
+    | Space _ -> Journey.move ~spaces:(max 0 spaces) journey
+    | Special_stage { stage; _ } -> (
+        match standing room stage with
+        | Some { score = Some score; _ } -> Journey.set_score stage score journey
+        | Some { score = None; _ } | None -> journey)
+  in
+  Ok { room with journey = Option.map move room.journey }
 
 let join room player =
   if List.exists (fun p -> String.equal p.id player.id) room.crew then
@@ -1145,6 +1365,36 @@ let remove_ghost room =
   let is_person p = not (String.equal p.id ghost_id) in
   Ok { room with crew = List.filter is_person room.crew }
 
+let player_at room seat = List.nth_opt room.crew (Seat.index seat)
+
+(** Where whoever had this seat sits now. *)
+let moved_seat ~before ~after seat =
+  Option.bind (player_at before seat) (fun p -> seat_of after p.id)
+
+let arrange room ids =
+  let* () = check (Option.is_none room.round) Round_in_progress in
+  let sorted = List.sort String.compare in
+  let* () =
+    check
+      (List.equal String.equal (sorted ids)
+         (sorted (List.map (fun p -> p.id) room.crew)))
+      Crew_changed
+  in
+  let find id = List.find (fun p -> String.equal p.id id) room.crew in
+  let after = { room with crew = List.map find ids } in
+  let driver = room.settings.driver in
+  let driver =
+    Option.value (moved_seat ~before:room ~after driver) ~default:driver
+  in
+  Ok { after with settings = { room.settings with driver } }
+
+(** Only between rounds, and only if the cards are where the player saw them. *)
+let with_task_piles room f =
+  let* () = check (Option.is_none room.round) Round_in_progress in
+  match Option.bind room.task_piles f with
+  | None -> Error Piles_changed
+  | Some piles -> Ok { room with task_piles = Some piles }
+
 let apply room action =
   let in_round ?(keep_undo = false) f =
     match room.round with
@@ -1165,6 +1415,23 @@ let apply room action =
         join room { id = "sim_" ^ n; name = "Crewmate " ^ n }
     | Add_ghost { after } -> add_ghost room after
     | Remove_ghost -> remove_ghost room
+    | Arrange ids -> arrange room ids
+    | Shuffle_tasks { easy_first; seed } ->
+        (* Two people may press at the same time. *)
+        let* () = check (Option.is_none room.task_piles) Piles_changed in
+        let* () = check (Option.is_none room.round) Round_in_progress in
+        let piles = Task_piles.create ~easy_first seed in
+        Ok { room with task_piles = Some piles }
+    | Draw_task { number; seed } ->
+        with_task_piles room (Task_piles.draw number ~seed)
+    | Put_back_task number ->
+        with_task_piles room (Task_piles.put_back number)
+    | Discard_task number -> with_task_piles room (Task_piles.discard number)
+    | New_stage { piles; seed } ->
+        with_task_piles room (Task_piles.new_stage ~piles ~seed)
+    | Start_stage { stage; route; seed } -> start_stage room stage route seed
+    | Change_route { route; seed } -> change_route room route seed
+    | Place_markers { at; time_left } -> place_markers room at time_left
     | Deal { settings; seed } ->
         let* () = check (Option.is_none room.round) Round_in_progress in
         let* () =
@@ -1172,8 +1439,27 @@ let apply room action =
             (List.length room.crew = List.length Seat.all)
             Needs_three_players
         in
+        let* () = check_place settings in
+        let* () =
+          check
+            ((not settings.on_journey) || is_next_place room settings.place)
+            Markers_moved
+        in
+        let settings =
+          match settings.place with
+          | Space _ -> settings
+          | Special_stage _ -> { settings with task = Written "" }
+        in
         let* () = check_task ~ghost:(ghost room) settings.task in
-        Ok { room with settings; round = Some (deal ?ghost:(ghost room) settings seed) }
+        let task_piles =
+          (* A special stage lies between two others. *)
+          match settings.place with
+          | Space _ -> room.task_piles
+          | Special_stage _ ->
+              Option.map Task_piles.allow_discards room.task_piles
+        in
+        let round = Some (deal ?ghost:(ghost room) settings seed) in
+        Ok { room with settings; task_piles; round }
     | End_round ->
         (* Fine to repeat, since several people may click "Throw Away". *)
         Ok { room with round = None }
@@ -1182,6 +1468,11 @@ let apply room action =
         in_round ~keep_undo:true (fun round ->
             let* () = check (not (finished round)) Round_over in
             Ok { round with keep_playing = true })
+    | Pick_leader seat -> in_round (fun round -> pick_leader round seat)
+    | Decide { trick; decision } ->
+        in_round (fun round -> decide room.settings round trick decision)
+    | Deal_again { seed } ->
+        in_round (fun round -> deal_again room.settings round seed)
     | Play { seat; card } ->
         in_round ~keep_undo:true (fun round ->
             play room.settings round seat card)

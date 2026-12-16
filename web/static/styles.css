@@ -104,6 +104,8 @@ h3 { font-size: 23px; margin-bottom: 6px; }
 }
 
 .seat-card { border: 2px dashed var(--line); border-radius: 12px; padding: 10px 14px; }
+.seat-card button { margin-top: 8px; }
+.subtitle + .grid-3 { margin-top: 10px; }
 
 .banner-alert, .banner-error {
   background: #ffe3a6;
@@ -164,6 +166,44 @@ input[type="text"], input[type="number"], select {
 
 /* Setting up a round */
 
+.task-piles { display: flex; flex-wrap: wrap; gap: 14px 26px; margin: 14px 0; }
+.task-pile { display: flex; flex-direction: column; align-items: center; gap: 10px; width: 124px; text-align: center; }
+.task-pile .subtitle { font-size: 15px; line-height: 1.2; }
+/* The edges of the cards underneath */
+.task-back {
+  display: grid;
+  align-content: center;
+  width: 100px;
+  height: 140px;
+  margin-bottom: 8px;
+  border: 2px solid var(--line);
+  border-radius: 10px;
+  background: #fffdf4;
+  box-shadow: 3px 3px 0 -1px #fffdf4, 3px 3px 0 1px var(--line), 6px 6px 0 -1px #fffdf4, 6px 6px 0 1px var(--line);
+  font-weight: 700;
+}
+.task-back.dim { opacity: 0.45; }
+.task-symbol { font: 400 58px/1 var(--head); color: var(--canvas); }
+/* The map of a stage */
+.stage-map { display: block; width: 100%; max-height: 460px; margin: 12px 0; background: #eee0b4; border-radius: 12px; }
+.stage-map polyline { fill: none; stroke: #7a5a35; stroke-width: 7; }
+.stage-map .other { opacity: 0.4; }
+.stage-map .stop { fill: #fffdf4; stroke: #7a5a35; stroke-width: 6; }
+.stage-map .plane { fill: #bfe3ea; stroke: #7a5a35; stroke-width: 6; }
+.stage-map .picture { font-size: 50px; text-anchor: middle; }
+.stage-map .delay { stroke: #a3231a; stroke-width: 9; stroke-linecap: round; }
+.stage-map .fog { fill: #cfd2ee; stroke: #7a5a35; stroke-width: 3; }
+.stage-map .fog-size { font: 400 30px/1 var(--head); text-anchor: middle; fill: var(--ink); }
+.stage-map .here { fill: none; stroke: var(--flare); stroke-width: 9; }
+.marker-on-map { transition: transform 0.5s; }
+.marker-on-map circle { fill: #fffdf4; stroke: var(--ink); stroke-width: 4; }
+.marker-on-map path { fill: var(--flare); }
+.marker-on-map .picture { font-size: 28px; }
+
+.new-stage { margin-top: 8px; }
+.new-stage summary { font-weight: 700; text-decoration: underline; text-underline-offset: 3px; }
+.new-stage .flex-row { margin: 8px 0; }
+
 .space-tiles { display: grid; grid-template-columns: repeat(auto-fill, minmax(104px, 1fr)); gap: 8px; }
 .space-tile { padding: 8px 4px; font-size: 16px; background: none; box-shadow: inset 0 0 0 2px var(--line); }
 .space-tile.chosen { background: var(--canvas); color: var(--paper); }
@@ -172,6 +212,7 @@ input[type="text"], input[type="number"], select {
 .task-preview { margin-top: 12px; padding: 12px 14px; border: 2px dashed var(--line); border-radius: 12px; }
 .task-preview > * + * { margin-top: 8px; }
 .house-rule { display: flex; align-items: center; gap: 14px; margin: 14px 0; }
+.house-rule:first-child { margin-top: 0; }
 .house-rule button { flex: none; }
 
 /* Cards. The drawing already has the suit's shape on it. */
@@ -373,6 +414,72 @@ summary::-webkit-details-marker { display: none; }
   to { transform: translate(var(--to-x), var(--to-y)) scale(0.4); opacity: 0; }
 }
 
+/* A special stage: what has been laid out, beside the trick */
+.middle { display: flex; align-items: center; justify-content: center; gap: 20px; }
+.with-board .middle { --card: 80px; }
+.with-board .trick { width: calc(var(--card) * 3.7); }
+.board {
+  flex: none;
+  min-width: 190px;
+  --card: 52px;
+  background: var(--paper);
+  border-radius: 14px;
+  padding: 12px;
+  box-shadow: 0 3px 0 #0003;
+}
+.middle .stage-question { flex: 1 1 auto; width: 300px; margin: 0; }
+.cells { display: grid; gap: 5px; justify-content: center; grid-auto-columns: var(--card); }
+.cell {
+  position: relative;
+  display: grid;
+  place-items: center;
+  height: calc(var(--card) * 1.4);
+  border: 2px dashed var(--line);
+  border-radius: 7px;
+}
+.cell.laid { border-color: transparent; }
+.cell.laid .playing-card { position: absolute; top: -2px; box-shadow: none; }
+.sign { font: 400 21px/1.05 var(--head); color: var(--soft); text-align: center; }
+.suit { margin: 0 1px; }
+.suit.pink { color: #c9256b; }
+.suit.blue { color: #1459a8; }
+.suit.green { color: #17713f; }
+.suit.yellow { color: #b87400; }
+.suit.heli { color: #2d3355; }
+.cell.covered { border-style: solid; border-color: var(--token); background: #2f9e6330; }
+.marker { position: absolute; inset: 14%; border-radius: 50%; background: var(--token); opacity: 0.4; }
+.cell.covered .sign { color: var(--ink); z-index: 1; }
+
+.cells-6 .cell { height: calc(var(--card) * 0.85); border-style: solid; border-color: transparent; background: #8bc4ba; }
+.cells-6 .sign { font-size: 17px; }
+.cells-6 .crocodile { background: #b9cd88; }
+.cells-6 .dock { background: #cfa067; }
+.cells-6 .sign { color: var(--ink); }
+.cell.here { border: 3px solid var(--flare) !important; }
+.crew-marker { position: absolute; width: 30px; height: 30px; background: var(--flare); -webkit-mask: url(meeple.svg) center / contain no-repeat; mask: url(meeple.svg) center / contain no-repeat; }
+.cell.here .sign { visibility: hidden; }
+
+.flight { display: block; margin: 0 auto; width: 225px; height: 225px; background: #dfe8bb; border-radius: 10px; }
+.flight polyline { fill: none; stroke: var(--flare); stroke-width: 1.8; stroke-dasharray: 3 2; }
+.flight circle { fill: #fff; stroke: var(--ink); stroke-width: 1; }
+.flight circle.visited { fill: #ffcf9e; }
+.flight circle.here { fill: var(--flare); }
+.flight text { font: 400 9.5px/1 var(--head); text-anchor: middle; fill: var(--ink); }
+.flight text.here { fill: #fff; }
+
+.sixes { display: flex; gap: 10px; text-align: center; font-size: 15px; font-weight: 700; --card: 60px; }
+.six.waiting .playing-card { opacity: 0.55; }
+.six.right { color: #17713f; }
+.six.wrong { color: #a3231a; }
+/* Wraps within the board, however narrow that is */
+.board-note { margin-top: 8px; width: 0; min-width: 100%; font-size: 15px; line-height: 1.25; }
+.board-note.review { gap: 4px; padding: 0; }
+.board-note .chip { padding: 0 6px; }
+
+.stages { grid-template-columns: repeat(auto-fill, minmax(150px, 1fr)); margin-top: 12px; }
+.stage-task { display: flex; flex-wrap: wrap; align-items: center; gap: 4px 12px; margin-top: 10px; }
+.stage-score { margin-top: 12px; padding: 10px 14px; border-radius: 12px; background: #ffe3a6; font-weight: 700; }
+
 /* Ghost's cards, with the face-down ones showing underneath */
 .ghost-hand { grid-column: 1 / -1; display: flex; justify-content: center; align-items: center; gap: 18px; }
 .piles { display: flex; gap: 11px; --card: 62px; }
@@ -468,6 +575,11 @@ summary::-webkit-details-marker { display: none; }
   .container { padding: 12px; }
   h1 { font-size: 28px; }
 
+  .task-piles { gap: 14px 10px; justify-content: space-evenly; }
+  .task-pile { width: 98px; }
+  .task-pile .task-back { width: 84px; height: 118px; }
+  .task-symbol { font-size: 46px; }
+
   .top-bar { flex-wrap: wrap; margin-top: 8px; }
   .top-bar > * { padding: 6px 12px; }
   .bar-place, .trick-count { font-size: 20px; }
@@ -483,6 +595,21 @@ summary::-webkit-details-marker { display: none; }
   .plaque-name { font-size: 19px; }
   .piece { width: 30px; height: 30px; }
   .trick { order: 5; flex: 0 0 100%; }
+  .middle { order: 5; flex: 0 0 100%; gap: 8px; }
+  .with-board .middle { --card: 42px; }
+  .board { --card: 38px; padding: 8px; min-width: 132px; max-width: 62%; }
+  .middle .stage-question { flex: 1 1 0; width: auto; min-width: 0; padding: 10px 12px; }
+  .stage-question h3 { font-size: 19px; }
+  .stage-question .flex-row { gap: 6px; margin-top: 8px; }
+  .stage-question button { padding: 6px 9px; font-size: 15px; }
+  .with-board .trick { flex: 1; width: auto; height: calc(var(--card) * 3); }
+  .sign { font-size: 16px; }
+  .cells { gap: 3px; }
+  .cells-6 { grid-auto-columns: 33px; }
+  .cells-6 .sign { font-size: 13px; }
+  .flight { width: 170px; height: 170px; }
+  .sixes { --card: 40px; gap: 5px; font-size: 13px; }
+  .board-note { font-size: 14px; }
   .ghost-hand { display: contents; }
   .piles { order: 4; flex: 1 0 100%; justify-content: center; --card: 43px; gap: 7px; }
   .with-ghost .trick { height: calc(var(--card) * 1.8); }
@@ -516,6 +643,19 @@ summary::-webkit-details-marker { display: none; }
   .news .panel > * + .flex-row, .keep-playing { margin-top: 8px; }
   .keep-playing { align-items: flex-start; padding-top: 8px; }
   .table { gap: 10px 8px; padding-top: 16px; min-height: 0; }
+  .bar-trick { gap: 6px; }
+  .bar-trick button { padding: 6px 8px; white-space: nowrap; }
+  /* Special stages have longer tasks, and a board to fit in. */
+  .game:has(.with-board) .objective { font-size: 15px; }
+  .game:has(.with-board) .notes { font-size: 14px; margin: 0; }
+  .game:has(.with-board) .top-bar > * { padding-block: 4px; }
+  .with-board { row-gap: 8px; }
+  .with-board .middle { align-items: flex-start; }
+  .stage-question .subtitle { display: none; }
+  .board { --card: 32px; padding: 6px; }
+  .cells-6 { grid-auto-columns: 30px; }
+  .sign { font-size: 15px; }
+  .flight { width: 150px; height: 150px; }
 }
 
 /* Too short to keep the hand in sight and still see anything else */

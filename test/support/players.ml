@@ -41,16 +41,21 @@ let set_place client place =
   let fog_size =
     match (place : Game.place) with
     | Space (Fog n) -> string_of_int n
-    | Space _ | Special_stage -> "6"
+    | Space _ | Special_stage _ -> "6"
   in
   World.send client
     (Edit_form
        (fun form ->
-         { form with settings = { form.settings with place }; fog_size }))
+         {
+           form with
+           settings = { form.settings with place };
+           by_hand = true;
+           fog_size;
+         }))
 
 (** Type in the task, and pick the players it needs before dealing. *)
 let set_task ?(takers = Seat.all) client task =
-  World.send client (Edit_form (fun form -> { form with task; takers }))
+  World.send client (Edit_form (fun form -> { form with typing = true; task; takers }))
 
 let start world =
   let a = World.client world "a" in
@@ -118,7 +123,21 @@ let try_to_act rng client =
         World.send client (fst (World.draw rng msgs));
         true
   in
-  pick (Page.buttons_starting page "Confirm")
+  (* Choices on special stages *)
+  pick
+    (List.concat_map
+       (Page.buttons_starting page)
+       [
+         "Fly There"; "Stay Here"; "Move the One"; "Tower of"; "Top "; "Bottom ";
+         "On Its Number"; Text.turn_over; Text.deal_again;
+       ]
+    @ (if contains (Page.text page) Text.who_leads then
+         List.concat_map
+           (fun (p : Game.player) ->
+             Page.buttons_starting page (Text.lead_with p.name))
+           (room client).crew
+       else []))
+  || pick (Page.buttons_starting page "Confirm")
   || pick (Page.buttons_starting page "Swap with")
   || pick
        (Page.buttons_starting page Text.vote_yes

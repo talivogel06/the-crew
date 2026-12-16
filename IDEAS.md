@@ -11,9 +11,8 @@ and drawn cards. Still to do:
   and Paragliding still show a second copy of it.
 - **"Your turn" in the browser tab's title**, since everyone is in a different
   place.
-- **The map as the main screen between rounds**, with the stage's path and both
-  markers drawn on it. This needs the map to exist first. For now the red line
-  on the background is only decoration; it could become the real path.
+- **The stage's map on the play screen too.** It only shows between rounds. The
+  red line on the background is just decoration.
 
 ## Four and five players
 

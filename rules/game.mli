@@ -5,7 +5,8 @@
 
 type place =
   | Space of Space.t
-  | Special_stage  (** Remove 7 cards (never Helicopter 4): 11 each. *)
+  | Special_stage of { stage : int; task : int }
+      (** One attempt at this task, from 0, of a stage in {!Stage}. *)
 
 type task =
   | Numbered of { number : int; takers : Seat.t list }
@@ -14,7 +15,8 @@ type task =
   | Written of string  (** Typed in by the players, who judge it themselves. *)
 
 type past_round = { place : place; task : task; spaces : int }
-(** How far the crew moved. Zero if the task failed. *)
+(** How far the crew moved. Zero if the task failed. On a special stage nobody
+    moves, and 1 means success. *)
 
 type settings = {
   place : place;
@@ -23,6 +25,8 @@ type settings = {
   take_backs : bool;
       (** A house rule: after playing a card, and before anyone else acts, you
           may take it back and communicate it instead. *)
+  on_journey : bool;
+      (** Whether the result moves the markers, if this is where they are. *)
 }
 
 val default_settings : settings
@@ -52,6 +56,8 @@ type pending =
           that player picks a card to give back. *)
   | Choosing of { choice : choice; picks : Card.t list Seat.each }
       (** Everyone picks; nothing moves until the last pick is in. *)
+  | Picking_leader  (** The crew decides who leads the first trick. *)
+  | Deciding  (** The crew settles what {!progress} asks. *)
 
 type event =
   | Nobody_volunteered
@@ -93,6 +99,10 @@ type round = {
   keep_playing : bool;
       (** The crew will say how it went after the last trick, whatever the app
           makes of it before then. *)
+  decisions : (int * Stage.decision) list;
+      (** On a special stage, with the number of the trick. *)
+  river : int;  (** Where on the Amazon this deal began. *)
+  dealt : int;  (** How many times the cards have been dealt. *)
   undo : round option;
       (** Before the last card was played, if it may be taken back. *)
 }
@@ -102,6 +112,10 @@ type room = {
   crew : player list;  (** In seat order. *)
   settings : settings;
   results : past_round list;  (** Newest first. *)
+  task_piles : Task_piles.t option;
+      (** [None] until they are shuffled, or if the crew uses its own cards. *)
+  journey : Journey.t option;
+      (** [None] until a stage is started, or if the crew uses its own logbook. *)
   round : round option;
 }
 
@@ -114,9 +128,25 @@ type action =
   | Add_ghost of { after : Seat.t }
       (** The third player for two people, who sits down after this one. *)
   | Remove_ghost
+  | Arrange of string list
+      (** Everyone's ids in their new seat order. Only between rounds. *)
+  | Shuffle_tasks of { easy_first : bool; seed : int }
+      (** Set out the task piles. See {!Task_piles} for this and the next few. *)
+  | Draw_task of { number : int; seed : int }
+  | Put_back_task of int
+  | Discard_task of int
+  | New_stage of { piles : int; seed : int }
+  | Start_stage of { stage : int; route : int; seed : int }
+      (** Also sets out as many task piles as the route needs. *)
+  | Change_route of { route : int; seed : int }
+  | Place_markers of { at : int; time_left : int }
+      (** To put a mistake right. See {!Journey}. *)
   | Deal of { settings : settings; seed : int }
   | End_round  (** Without recording a result. *)
   | Keep_playing  (** Don't ask for the result until the last trick. *)
+  | Pick_leader of Seat.t
+  | Decide of { trick : int; decision : Stage.decision }
+  | Deal_again of { seed : int }  (** In the same attempt, on the Amazon. *)
   | Play of { seat : Seat.t; card : Card.t }
   | Communicate of {
       seat : Seat.t;
@@ -177,6 +207,11 @@ type error =
   | Needs_two_players
   | Ghost_cannot_communicate
   | Cannot_take_back
+  | No_such_stage
+  | No_more_deals
+  | Crew_changed
+  | Piles_changed
+  | Markers_moved
 
 val create : player -> room
 val apply : room -> action -> (room, error) result
@@ -187,6 +222,21 @@ val seat_of : room -> string -> Seat.t option
 (** The seat of the player with this id. *)
 
 val name : room -> Seat.t -> string
+
+val moved_seat : before:room -> after:room -> Seat.t -> Seat.t option
+(** Where whoever had this seat sits now. [None] if it was empty, or if they
+    have left. *)
+
+val standing : room -> int -> Stage.standing option
+(** How the crew is doing on the stage with this number. *)
+
+val stage_place : room -> int -> place
+(** The stage with this number, at its next task. *)
+
+val next_place : room -> place option
+(** Where the crew marker is. [None] if no stage was started, or if the crew
+    has reached the airplane. *)
+
 val ghost_id : string
 val ghost : room -> Seat.t option
 
@@ -239,7 +289,15 @@ val positions : Card.t list -> Card.t -> position list
 (** {1 The task} *)
 
 val task : settings -> Task.t option
-(** [None] if the players typed it in. *)
+(** [None] if the players typed it in, or on a special stage. *)
+
+val challenge : settings -> (Stage.t * Stage.challenge) option
+(** On a special stage. *)
+
+val progress : settings -> round -> Stage.progress option
+(** On a special stage. *)
+
+val may_deal_again : settings -> round -> bool
 
 val guide : settings -> round -> Seat.t option
 (** [None] for the one task that is played without a guide. *)
@@ -284,6 +342,7 @@ val choosable : round -> choice -> Seat.t -> Card.t list
 
 (** {1 Conversions} *)
 
+val equal_place : place -> place -> bool
 val equal_room : room -> room -> bool
 val show_room : room -> string
 val show_place : place -> string

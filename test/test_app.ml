@@ -4,7 +4,10 @@ open Support
 open Players
 
 let finished client =
-  match (room client).round with Some r -> Game.finished r | None -> false
+  match room client with
+  | { round = Some r; settings; _ } ->
+      Game.finished r && r.pending = [] && not (Game.may_deal_again settings r)
+  | { round = None; _ } -> false
 
 (** A different task for each seed, all 104 of them in turn. *)
 let task_for seed = string_of_int (1 + (seed mod List.length Task.all))
@@ -202,6 +205,185 @@ let test_new_name () =
   Alcotest.(check (list string))
     "a blank name changes nothing" [ "Ann"; "Bob"; "Cy" ] (names again)
 
+let test_changing_seats () =
+  let world = World.create 7 in
+  let a, code = start world in
+  let b = join world "Bo" code in
+  World.deliver_all world;
+  let c = join world "Cy" code in
+  let clients = [ a; b; c ] in
+  World.settle world clients;
+  (* Cy has picked Ann to steer. *)
+  World.send c
+    (Edit_form
+       (fun form ->
+         { form with settings = { form.settings with driver = First } }));
+  let order expected =
+    World.settle world clients;
+    same_everywhere clients;
+    List.iter (fun client -> sees client ("Turns go " ^ expected)) clients
+  in
+  order "Ann → Bo → Cy, and then back to Ann.";
+  (* Two people have the same idea at the same time. *)
+  press a (Text.swap_with "Bo");
+  press b (Text.swap_with "Bo");
+  order "Bo → Ann → Cy, and then back to Bo.";
+  Alcotest.(check bool)
+    "Cy's pick moved with Ann" true
+    ((session c).form.settings.driver = Second);
+  press c (Text.swap_with "Bo");
+  order "Cy → Ann → Bo, and then back to Cy.";
+  set_place a (Space Train);
+  set_task a "";
+  press a "🃏 Deal Cards & Start Round";
+  World.settle world clients;
+  Alcotest.(check bool)
+    "everyone has their own seat" true
+    (List.map (fun x -> State.viewer_seat (session x)) clients
+    = [ Second; Third; First ])
+
+let press_stage client number =
+  match
+    Page.buttons_starting (World.page client) (Printf.sprintf "%d. " number)
+  with
+  | msg :: _ -> World.send client msg
+  | [] -> fail "stage %d isn't listed" number
+
+let test_task_piles () =
+  let world = World.create 8 in
+  let a, code = start world in
+  let b = join world "Bo" code in
+  World.deliver_all world;
+  let c = join world "Cy" code in
+  let clients = [ a; b; c ] in
+  World.settle world clients;
+  let settle () =
+    World.settle world clients;
+    same_everywhere clients
+  in
+  let piles () = Option.get (room a).task_piles in
+  press_stage c 1;
+  settle ();
+  (* Two people shuffle, and then two people choose, at the same time. *)
+  press a Text.shuffle_all;
+  press b Text.shuffle_all;
+  settle ();
+  Alcotest.(check bool)
+    "nothing to deal yet" true
+    (Page.button (World.page a) "🃏 Deal Cards & Start Round" = None);
+  List.iter
+    (fun (p : Task_piles.pile) ->
+      let task = Option.get (Task.find (List.hd p.cards)) in
+      List.iter (fun client -> does_not_see client task.text) clients)
+    (piles ()).piles;
+  press b Text.turn_over_task;
+  press c Text.turn_over_task;
+  settle ();
+  let number =
+    match (piles ()).drawn with
+    | Some { number; _ } -> number
+    | None -> fail "nothing was drawn"
+  in
+  List.iter (fun client -> sees client (Printf.sprintf "Task %d" number)) clients;
+  press c Text.put_back_task;
+  settle ();
+  Alcotest.(check bool) "put back" true ((piles ()).drawn = None);
+  press a Text.turn_over_task;
+  settle ();
+  (* Anyone can deal, whoever turned it over. *)
+  World.send b (Edit_form (fun form -> { form with takers = Seat.all }));
+  press b "🃏 Deal Cards & Start Round";
+  settle ();
+  (match (room a).settings.task with
+  | Numbered x -> Alcotest.(check int) "the task that was drawn" number x.number
+  | Written _ -> fail "the drawn task wasn't used");
+  while not (finished a) do
+    World.settle world clients;
+    List.iter (fun client -> ignore (try_to_act world.rng client)) clients
+  done;
+  World.settle world clients;
+  guess_if_asked world.rng a;
+  World.settle world clients;
+  press a Text.failed;
+  settle ();
+  Alcotest.(check (list int)) "it has been played" [ number ] (piles ()).played;
+  List.iter (fun client -> sees client Text.piles_note) clients;
+  List.iter
+    (fun client -> sees client "You are 7 spaces from the airplane. The time marker is 4 spaces from it.")
+    clients;
+  (* On foot, only the easier one may be chosen. *)
+  set_place a (Space On_foot);
+  let choices = List.length (Page.buttons_starting (World.page a) Text.turn_over_task) in
+  let rated =
+    List.map
+      (fun (p : Task_piles.pile) -> Task_piles.(rated (back (List.hd p.cards))))
+      (piles ()).piles
+  in
+  let easiest = List.fold_left min 6 rated in
+  Alcotest.(check int)
+    "the easier one" (List.length (List.filter (( = ) easiest) rated)) choices
+
+(** From the list of stages to the airplane, and on to the next stage. *)
+let test_journey () =
+  let world = World.create 9 in
+  let a, code = start world in
+  let b = join world "Bo" code in
+  World.deliver_all world;
+  let c = join world "Cy" code in
+  let clients = [ a; b; c ] in
+  let settle () =
+    World.settle world clients;
+    same_everywhere clients
+  in
+  settle ();
+  (* Two people start different stages at the same time: the last one counts. *)
+  press_stage a 2;
+  press_stage b 1;
+  settle ();
+  let journey () = Option.get (room a).journey in
+  press c Text.change_stage;
+  press_stage c 2;
+  settle ();
+  List.iter (fun client -> sees client "Stage 2: Appenzell to Davos") clients;
+  press a Text.shuffle_all;
+  settle ();
+  let rounds = ref 0 in
+  while not (Journey.arrived (journey ())) do
+    incr rounds;
+    if !rounds > 60 then fail "never arrived";
+    press a Text.turn_over_task;
+    settle ();
+    World.send b (Edit_form (fun form -> { form with takers = Seat.all }));
+    press b "🃏 Deal Cards & Start Round";
+    settle ();
+    while not (finished a) do
+      World.settle world clients;
+      List.iter (fun client -> ignore (try_to_act world.rng client)) clients
+    done;
+    settle ();
+    guess_if_asked world.rng a;
+    settle ();
+    press c (if !rounds mod 3 = 0 then Text.failed else Text.succeeded);
+    settle ()
+  done;
+  Alcotest.(check bool)
+    "there is nothing to deal" true
+    (Page.button (World.page a) "🃏 Deal Cards & Start Round" = None);
+  List.iter (fun client -> sees client "You made it to Davos!") clients;
+  press b (Text.next_stage 3);
+  settle ();
+  List.iter (fun client -> sees client "Stage 3: St. Moritz to Milan") clients;
+  Alcotest.(check int) "with a score" 1 (List.length (journey ()).scores);
+  press b Text.change_stage;
+  press_stage b 5;
+  settle ();
+  List.iter (fun client -> sees client "Types apart") clients;
+  press c "🃏 Deal Cards & Start Round";
+  settle ();
+  Alcotest.(check bool)
+    "a special stage" true
+    ((room a).settings.place = Special_stage { stage = 5; task = 0 })
+
 let test_local_then_online () =
   (* In the JavaScript version, both players ended up in the same seat. *)
   let world = World.create 1 in
@@ -253,6 +435,7 @@ let test_noted_card_is_hidden () =
   World.deliver_all world;
   let c = join world "Cy" code in
   World.settle world [ a; b; c ];
+  set_place a (Space Train);
   set_task a ~takers:[] "48";
   Alcotest.(check bool)
     "can't deal yet" true
@@ -347,12 +530,14 @@ let test_keep_playing () =
 let test_quick_edits () =
   let client = World.client (World.create 1) "a" in
   press client "Test Alone";
+  press client Text.pick_by_hand;
+  press client Text.type_instead;
   let page = World.page client in
   let pick = List.hd (Page.buttons_starting page "🛵") in
   let typed = Page.typing page "41" in
   World.send client pick;
   World.send client typed;
-  let settings = State.settings_of_form ~ghost:false (session client).form in
+  let settings = State.settings_of_form (room client) (session client).form in
   Alcotest.(check bool)
     "both are kept" true
     (settings.place = Space Scooter
@@ -495,7 +680,9 @@ let test_paragliding_is_silent () =
 
 let places =
   List.map (fun space -> Game.Space space) (Space.all ~fog:6)
-  @ [ Special_stage ]
+  @ List.map
+      (fun (stage, task) -> Game.Special_stage { stage; task })
+      [ (5, 0); (8, 0); (14, 0); (19, 0); (20, 0); (20, 3); (23, 1); (23, 2) ]
 
 let () =
   let case name f = Alcotest.test_case name `Quick f in
@@ -514,6 +701,9 @@ let () =
           case "choosing" test_simultaneous_choices;
           case "joining" test_simultaneous_joins;
           case "a new name" test_new_name;
+          case "changing seats" test_changing_seats;
+          case "task piles" test_task_piles;
+          case "the journey" test_journey;
         ] );
       ( "trouble",
         [

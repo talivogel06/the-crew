@@ -10,9 +10,15 @@ type place =
 
 (** The round settings being edited, before they are dealt. *)
 type form = {
-  settings : Game.settings;  (** Except for the fog size and the task. *)
+  settings : Game.settings;
+      (** Except for the fog size and the task. The place only counts if the
+          crew picks it by hand, or for choosing a task of a special stage. *)
+  by_hand : bool;  (** Pick the place instead of following the logbook. *)
+  choosing : bool;  (** Looking at the list of stages. *)
   fog_size : string;
-  task : string;  (** Either the number on the card, or what it says. *)
+  typing : bool;  (** Instead of drawing from the task piles. *)
+  task : string;
+      (** When typing: either the number on the card, or what it says. *)
   takers : Seat.t list;  (** For tasks that pick players before dealing. *)
 }
 
@@ -90,9 +96,18 @@ let form_of_settings (settings : Game.settings) =
   let fog_size =
     match settings.place with
     | Space (Fog size) -> string_of_int size
-    | Space _ | Special_stage -> "6"
+    | Space _ | Special_stage _ -> "6"
   in
-  { settings; fog_size; task = ""; takers = [] }
+  { settings; by_hand = false; choosing = false; fog_size; typing = false; task = ""; takers = [] }
+
+(** What to play next: a special stage goes on with its next task. *)
+let next_form (room : Game.room) =
+  let place =
+    match room.settings.place with
+    | Special_stage { stage; _ } -> Game.stage_place room stage
+    | Space _ as place -> place
+  in
+  form_of_settings { room.settings with place }
 
 (** How many players this task needs before dealing. *)
 let takers_needed ~ghost (task : Task.t) =
@@ -110,24 +125,48 @@ let toggle_taker ~limit seat form =
   in
   { form with takers }
 
-let task_of_form ~ghost form : Game.task =
-  let typed = String.trim form.task in
-  match int_of_string_opt typed with
-  | None -> Written typed
-  | Some number ->
+let drawn_task (room : Game.room) =
+  Option.bind room.task_piles (fun (piles : Task_piles.t) -> piles.drawn)
+
+let place_of_form (room : Game.room) form : Game.place =
+  match
+    ( form.settings.place,
+      int_of_string_opt form.fog_size,
+      Game.next_place room )
+  with
+  | Space (Fog _), Some size, _ when form.by_hand -> Space (Fog size)
+  | place, _, _ when form.by_hand -> place
+  | Special_stage chosen, _, Some (Special_stage { stage; _ })
+    when chosen.stage = stage ->
+      Special_stage chosen
+  | _, _, Some next -> next
+  | place, _, None -> place
+
+let task_of_form (room : Game.room) form : Game.task =
+  let ghost = Option.is_some (Game.ghost room) in
+  let typed =
+    match drawn_task room with
+    | _ when form.typing -> String.trim form.task
+    | Some { number; _ } -> string_of_int number
+    | None -> ""
+  in
+  match (place_of_form room form, int_of_string_opt typed) with
+  | Special_stage _, _ -> Written ""
+  | Space _, None -> Written typed
+  | Space _, Some number ->
       let needed =
         Option.fold ~none:0 ~some:(takers_needed ~ghost) (Task.find number)
       in
       let takers, _ = Random_order.take needed form.takers in
       Numbered { number; takers }
 
-let settings_of_form ~ghost form : Game.settings =
-  let place : Game.place =
-    match (form.settings.place, int_of_string_opt form.fog_size) with
-    | Space (Fog _), Some size -> Space (Fog size)
-    | place, _ -> place
-  in
-  { form.settings with place; task = task_of_form ~ghost form }
+let settings_of_form room form : Game.settings =
+  {
+    form.settings with
+    place = place_of_form room form;
+    on_journey = not form.by_hand;
+    task = task_of_form room form;
+  }
 
 let init ?(testing = false) player_id =
   Vdom.return
@@ -179,7 +218,7 @@ let enter model place snapshot =
       saving = None;
       connected = true;
       held_trick = None;
-      form = form_of_settings snapshot.Sync.room.settings;
+      form = next_form snapshot.Sync.room;
       modal = None;
       picks = [];
       answer = None;
@@ -204,11 +243,26 @@ let room_changed ~before session =
   | Some old, Some round when List.length round.tricks = List.length old.tricks
     ->
       (session, [])
-  | None, None -> (session, [])
+  | None, None ->
+      (* Whoever was picked stays picked if people change seats. *)
+      let moved = Game.moved_seat ~before ~after in
+      let form = session.form in
+      let driver = form.settings.driver in
+      let driver = Option.value (moved driver) ~default:driver in
+      let form =
+        {
+          form with
+          settings = { form.settings with driver };
+          takers = List.filter_map moved form.takers;
+        }
+      in
+      ({ session with form }, [])
   | _, round ->
       (* A round began or ended, or our own action was undone. *)
       let form =
-        if Option.is_none round then form_of_settings after.settings
+        if Option.is_none round then
+          let { typing; by_hand; _ } = session.form in
+          { (next_form after) with typing; by_hand }
         else session.form
       in
       ( {
@@ -233,7 +287,14 @@ let act model session action =
   | None, Error error ->
       Vdom.return { model with error = Some (Text.error error) }
   | None, Ok after -> (
-      let session = { session with modal = None; picks = []; answer = None } in
+      let form =
+        match action with
+        | Game.Start_stage _ -> { session.form with choosing = false }
+        | _ -> session.form
+      in
+      let session =
+        { session with form; modal = None; picks = []; answer = None }
+      in
       match session.place with
       | Local ->
           let snapshot = { session.snapshot with room = after } in

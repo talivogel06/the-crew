@@ -91,6 +91,22 @@ let random_action rng settings (r : Game.round) : Game.action option =
         |> Random_order.take (Game.cards_to_choose choice)
       in
       Some (Choose { seat; cards; seed })
+  | Picking_leader :: _ -> Some (Pick_leader (pick rng Seat.all))
+  | Deciding :: _ ->
+      let ask = Option.get (Option.get (Game.progress settings r)).ask in
+      let latest = List.hd r.tricks in
+      let decisions : Stage.decision list =
+        match ask with
+        | May_fly _ -> [ Fly true; Fly true; Fly false ]
+        | Which_marker { covered; _ } -> List.map (fun n -> Stage.Uncover n) covered
+        | Which_tower _ -> [ Tower 0; Tower 1 ]
+        | Where_to_start { cells; _ } -> List.map (fun i -> Stage.Start i) cells
+        | Crocodile -> List.map (fun c -> Stage.Reveal c) (Trick.cards latest)
+      in
+      Some
+        (Decide { trick = List.length r.tricks; decision = pick rng decisions })
+  | [] when Game.finished r ->
+      if Game.may_deal_again settings r then Some (Deal_again { seed }) else None
   | [] -> (
       let seat = pick rng Seat.all in
       let hand = Seat.get r.hands seat in
@@ -118,7 +134,16 @@ let random_action rng settings (r : Game.round) : Game.action option =
 
 let places =
   List.map (fun space -> Game.Space space) (Space.all ~fog:6)
-  @ Game.[ Space (Fog 1); Space (Fog 12); Special_stage ]
+  @ Game.[ Space (Fog 1); Space (Fog 12) ]
+
+(** Every task of every special stage, with the bonus. *)
+let stage_places =
+  List.concat_map
+    (fun (stage : Stage.t) ->
+      List.init
+        (List.length stage.tasks + List.length (Option.to_list stage.bonus))
+        (fun task -> Game.Special_stage { stage = stage.number; task }))
+    Stage.all
 
 (** The task with this number, with the players it needs before dealing. 0 is a
     task typed in by the players. *)
@@ -165,7 +190,10 @@ let test_random_rounds ?(rounds = 1050) ?(room = full_room)
       if Option.is_some decided && verdict <> decided then
         Alcotest.failf "seed %d: the verdict changed its mind" seed;
       let decided = if Game.is_decided settings r then verdict else None in
-      if Game.finished r then room
+      if
+        Game.finished r && r.pending = []
+        && not (Game.may_deal_again settings r)
+      then room
       else if steps > 2000 then
         Alcotest.failf "seed %d: the round never ended" seed
       else
@@ -195,6 +223,7 @@ let test_random_rounds ?(rounds = 1050) ?(room = full_room)
     Alcotest.(check bool)
       "the app judges numbered tasks, and machetes for any task"
       (Option.is_some (Game.task settings)
+      || Option.is_some (Game.challenge settings)
       || Option.is_some (Game.machete_trick settings r))
       (Game.is_decided settings (round room))
   done
@@ -222,7 +251,10 @@ let test_only_real_cards () =
 let test_deal_sizes () =
   let sorted place = List.sort compare (sizes (deal ~settings:(settings place) 1)) in
   Alcotest.(check (list int)) "standard" [ 13; 13; 14 ] (sorted (Space Train));
-  Alcotest.(check (list int)) "small deck" [ 11; 11; 11 ] (sorted Special_stage);
+  Alcotest.(check (list int)) "small deck" [ 11; 11; 11 ] (sorted (Special_stage { stage = 5; task = 0 }));
+  Alcotest.(check (list int))
+    "stage 20 uses every card" [ 13; 13; 14 ]
+    (sorted (Special_stage { stage = 20; task = 0 }));
   Alcotest.(check (list int)) "fog" [ 6; 6; 7 ] (sorted (Space (Fog 6)));
   Alcotest.(check (list int)) "fog is clamped" [ 1; 1; 2 ] (sorted (Space (Fog 0)))
 
@@ -235,7 +267,7 @@ let test_guide () =
         Alcotest.(check bool)
           "guide holds Helicopter 4" true
           (Card.mem Card.guide (hand room r.guide)))
-      places
+      (places @ stage_places)
   done
 
 let test_dealing_twice () =
@@ -253,6 +285,149 @@ let test_joining () =
   Alcotest.(check (option seat))
     "third seat" (Some Third)
     (Game.seat_of full_room "c")
+
+let test_arranging () =
+  let names (room : Game.room) =
+    List.map (fun (p : Game.player) -> p.name) room.crew
+  in
+  let room =
+    {
+      full_room with
+      settings = { Game.default_settings with driver = Second };
+    }
+  in
+  let moved = apply room (Arrange [ "b"; "c"; "a" ]) in
+  Alcotest.(check (list string)) "new order" [ "Bo"; "Cy"; "Ann" ] (names moved);
+  Alcotest.(check seat) "Bo still steers" First moved.settings.driver;
+  Alcotest.(check (list string))
+    "the same request twice changes nothing" (names moved)
+    (names (apply moved (Arrange [ "b"; "c"; "a" ])));
+  fails "someone missing" Crew_changed room (Arrange [ "b"; "a" ]);
+  fails "someone twice" Crew_changed room (Arrange [ "b"; "a"; "a" ]);
+  fails "a stranger" Crew_changed room (Arrange [ "b"; "a"; "d" ]);
+  fails "not during a round" Round_in_progress (deal 1) (Arrange [ "b"; "c"; "a" ])
+
+(* Task piles *)
+
+let piles (room : Game.room) =
+  match room.task_piles with
+  | Some piles -> piles
+  | None -> Alcotest.fail "no task piles"
+
+let top room i = List.hd (List.nth (piles room).piles i).cards
+
+let shuffled ?(easy_first = false) seed =
+  apply full_room (Shuffle_tasks { easy_first; seed })
+
+let test_easy_tasks_first () =
+  let tops room =
+    List.map
+      (fun (p : Task_piles.pile) -> fst (Random_order.take 3 p.cards))
+      (piles room).piles
+  in
+  let easy = tops (shuffled ~easy_first:true 1) in
+  Alcotest.(check (list int))
+    "1 to 6 on top" [ 1; 2; 3; 4; 5; 6 ]
+    (List.sort compare (List.concat easy));
+  Alcotest.(check (list int)) "three each" [ 3; 3 ] (List.map List.length easy);
+  fails "only once" Piles_changed (shuffled 1)
+    (Shuffle_tasks { easy_first = false; seed = 2 })
+
+let test_drawing () =
+  let room = shuffled 1 in
+  let number = top room 0 and other = top room 1 in
+  let drawn = apply room (Draw_task { number; seed = 1 }) in
+  fails "one at a time" Piles_changed drawn (Draw_task { number = other; seed = 1 });
+  fails "too late to discard" Piles_changed drawn (Discard_task other);
+  fails "not the top card" Piles_changed room
+    (Draw_task { number = List.nth (List.hd (piles room).piles).cards 1; seed = 1 });
+  Alcotest.(check bool)
+    "putting it back undoes it" true
+    (Task_piles.equal (piles room) (piles (apply drawn (Put_back_task number))));
+  let settings = { (settings (Space Train)) with task = numbered number } in
+  let playing = apply drawn (Deal { settings; seed = 1 }) in
+  fails "not during a round" Round_in_progress playing (Put_back_task number);
+  Alcotest.(check bool)
+    "still there if the cards are thrown away" true
+    ((piles (apply playing End_round)).drawn <> None);
+  let after = piles (apply playing (Finish { result = 0; spaces = 0 })) in
+  Alcotest.(check bool) "nothing drawn" true (after.drawn = None);
+  Alcotest.(check (list int)) "out of the game" [ number ] after.played
+
+let test_discarding () =
+  (* With a task that isn't random on top of the first pile. *)
+  let room =
+    List.init 50 shuffled
+    |> List.find (fun room ->
+           List.for_all
+             (fun i -> Task_piles.back (top room i) <> Random_back)
+             [ 0; 1 ])
+  in
+  let number = top room 0 in
+  let once = apply room (Discard_task number) in
+  let cards = (List.hd (piles once).piles).cards in
+  Alcotest.(check int) "to the bottom" number (List.nth cards 51);
+  fails "once for each pile" Piles_changed once (Discard_task (top once 0));
+  ignore (apply once (Discard_task (top once 1)));
+  let stage = apply once (New_stage { piles = 2; seed = 1 }) in
+  Alcotest.(check (list int))
+    "a new stage doesn't shuffle" cards (List.hd (piles stage).piles).cards;
+  Alcotest.(check bool)
+    "but allows another" true
+    (List.for_all (fun (p : Task_piles.pile) -> not p.discarded) (piles stage).piles);
+  let special =
+    apply once
+      (Deal { settings = settings (Special_stage { stage = 5; task = 0 }); seed = 1 })
+  in
+  Alcotest.(check bool)
+    "so does a special stage" true
+    (List.for_all (fun (p : Task_piles.pile) -> not p.discarded) (piles special).piles);
+  let random =
+    List.init 50 shuffled
+    |> List.find (fun room -> Task_piles.back (top room 0) = Random_back)
+  in
+  fails "never a random task" Piles_changed random (Discard_task (top random 0))
+
+(** A long campaign at random, with every number of piles. *)
+let test_long_campaign () =
+  for seed = 1 to 60 do
+    let rng = Random.State.make [| seed |] in
+    let t = ref (Task_piles.create ~easy_first:(seed mod 2 = 0) seed) in
+    let refills = ref 0 in
+    for _ = 1 to 400 do
+      let before = !t in
+      let seed = Random.State.bits rng in
+      let next =
+        match before.drawn with
+        | Some { number; _ } when Random.State.int rng 5 > 0 ->
+            Some (Task_piles.finish number before)
+        | Some { number; _ } -> Task_piles.put_back number before
+        | None -> (
+            let pile = pick rng before.piles in
+            let number = List.hd pile.cards in
+            match Random.State.int rng 10 with
+            | 0 -> Task_piles.new_stage ~piles:(1 + Random.State.int rng 3) ~seed before
+            | 1 -> Task_piles.discard number before
+            | _ -> Task_piles.draw number ~seed before)
+      in
+      Option.iter
+        (fun (next : Task_piles.t) ->
+          if next.played = [] && before.played <> [] then incr refills;
+          t := next)
+        next;
+      let all =
+        List.concat_map (fun (p : Task_piles.pile) -> p.cards) !t.piles
+        @ !t.played
+        @ List.map (fun (d : Task_piles.drawn) -> d.number) (Option.to_list !t.drawn)
+      in
+      Alcotest.(check (list int))
+        "every task exactly once" (List.init 104 succ) (List.sort compare all);
+      Alcotest.(check bool)
+        "no pile is ever empty" true
+        (List.for_all (fun (p : Task_piles.pile) -> p.cards <> []) !t.piles)
+    done;
+    Alcotest.(check bool) "played tasks come back" true (!refills > 0)
+  done
 
 (* Tricks *)
 
@@ -567,7 +742,7 @@ let test_noted_cards () =
          seed = 1;
        });
   for seed = 1 to 300 do
-    let room = deal_task ~place:Special_stage ~takers:[ First; Third ] 69 seed in
+    let room = deal_task ~takers:[ First; Third ] 69 seed in
     match (round room).noted with
     | [ (First, a); (Third, b) ] ->
         Alcotest.(check bool) "different cards" false (Card.equal a b);
@@ -612,7 +787,7 @@ let test_hidden_card () =
       let sizes = List.sort_uniq compare (sizes room) in
       Alcotest.(check int) "even hands" 1 (List.length sizes);
       fails "too early to guess" Tricks_left room (Guess (c Pink 1)))
-    [ Game.Space Train; Special_stage; Space (Fog 6) ]
+    [ Game.Space Train; Space (Fog 6) ]
 
 let test_who_may_talk () =
   let may number =
@@ -737,7 +912,7 @@ let test_ghost_deal () =
             "the other is the scout" true
             (Game.scout r = Some (if r.guide = First then Second else First)))
         seeds)
-    [ Game.Space Train; Special_stage ]
+    [ Game.Space Train; Special_stage { stage = 5; task = 0 } ]
 
 let test_ghost_missing_card () =
   List.iter
@@ -964,6 +1139,357 @@ let test_take_back_without_tokens () =
     | Some (_, Error No_tokens_left) -> true
     | _ -> false)
 
+(* Special stages *)
+
+let stage number task = settings (Special_stage { stage = number; task })
+let trick_number room = List.length (round room).tricks
+
+(** The three cards of a trick, played in seat order. *)
+let play_trick room cards =
+  List.fold_left2
+    (fun room seat card -> apply room (Play { seat; card }))
+    room Seat.all cards
+
+let test_no_such_stage () =
+  let refused name number task =
+    fails name No_such_stage full_room
+      (Deal { settings = stage number task; seed = 1 })
+  in
+  refused "not a special stage" 6 0;
+  refused "no such task" 5 3;
+  refused "no bonus here" 5 4;
+  refused "only one task" 8 1;
+  ignore (deal ~settings:(stage 20 3) 1)
+
+let test_pick_leader () =
+  let number =
+    (List.find (fun (s : Stage.t) -> s.picks_leader) Stage.all).number
+  in
+  let room = deal ~settings:(stage number 0) 1 in
+  let r = round room in
+  Alcotest.(check bool) "nobody plays yet" true (Game.turn r = None);
+  Alcotest.(check (list seat))
+    "anyone may say who" Seat.all
+    (Game.waiting_for room.settings r);
+  let other = List.find (fun s -> not (Seat.equal s r.guide)) Seat.all in
+  let room = apply room (Pick_leader other) in
+  Alcotest.(check bool) "they lead" true (Game.turn (round room) = Some other);
+  fails "only once" No_special_action room (Pick_leader r.guide);
+  fails "not on other stages" No_special_action
+    (deal ~settings:(stage 8 0) 1)
+    (Pick_leader First)
+
+(** With the first card for Big Ben, which may go in several places. *)
+let test_decide () =
+  let room =
+    rig
+      (deal ~settings:{ (stage 23 2) with take_backs = true } 1)
+      [ c Blue 2; c Blue 1 ] [ c Blue 1; c Pink 5 ] [ c Blue 3; c Pink 6 ]
+  in
+  let room = { room with round = Some { (round room) with removed = [] } } in
+  fails "nothing to settle yet" No_special_action room
+    (Decide { trick = 0; decision = Start 2 });
+  let room = play_trick room [ c Blue 2; c Blue 1; c Blue 3 ] in
+  let ask =
+    match Game.progress room.settings (round room) with
+    | Some { ask = Some (Where_to_start { cells; _ }); _ } -> cells
+    | _ -> Alcotest.fail "should ask where to start"
+  in
+  Alcotest.(check bool) "nobody plays meanwhile" true (Game.turn (round room) = None);
+  let cell = List.hd ask in
+  fails "another trick" Already_chosen room
+    (Decide { trick = 2; decision = Start cell });
+  fails "another question" Not_a_choice room
+    (Decide { trick = 1; decision = Fly true });
+  fails "not one of the cells" Not_a_choice room
+    (Decide { trick = 1; decision = Start 99 });
+  let settled = apply room (Decide { trick = 1; decision = Start cell }) in
+  Alcotest.(check bool) "play goes on" true (Option.is_some (Game.turn (round settled)));
+  fails "two people pressed" No_special_action settled
+    (Decide { trick = 1; decision = Start cell });
+  (* Taking back the last card also undoes the question. *)
+  match Game.possible_take_back room.settings (round room) with
+  | Some ({ seat; _ }, Ok position) ->
+      let back = apply room (Take_back { seat; position; seed = 1 }) in
+      Alcotest.(check int) "the trick is open again" 0 (trick_number back);
+      Alcotest.(check int) "with two cards" 2 (List.length (round back).table)
+  | _ -> Alcotest.fail "the last card may be taken back"
+
+(** Play at random until the crew may deal again, if that happens. *)
+let rec until_may_deal_again rng (room : Game.room) =
+  let r = round room in
+  if trick_number room > 3 && Game.may_deal_again room.settings r then Some room
+  else if Game.finished r && r.pending = [] then None
+  else
+    match random_action rng room.settings r with
+    | None | Some (Deal_again _) -> until_may_deal_again rng room
+    | Some action ->
+        until_may_deal_again rng
+          (Result.value (Game.apply room action) ~default:room)
+
+let test_deal_again () =
+  let moved = ref 0 in
+  List.iter
+    (fun crew ->
+      for seed = 1 to 60 do
+        let rng = Random.State.make [| seed |] in
+        match until_may_deal_again rng (deal ~room:crew ~settings:(stage 19 0) seed) with
+        | None -> ()
+        | Some room ->
+            let before = round room in
+            let position (room : Game.room) =
+              (Option.get (Game.progress room.settings (round room))).position
+            in
+            if position room > 0 then incr moved;
+            let again = apply room (Deal_again { seed = seed + 1000 }) in
+            let after = round again in
+            Alcotest.(check seat) "the same guide" before.guide after.guide;
+            Alcotest.(check int) "the same place" (position room) (position again);
+            Alcotest.(check int) "no tricks" 0 (List.length after.tricks);
+            Alcotest.(check (list int)) "full hands" (sizes (deal ~room:crew ~settings:(stage 19 0) seed) |> List.sort compare)
+              (List.sort compare (sizes again));
+            Alcotest.(check int) "fresh tokens" (Game.tokens after) (Game.tokens_left after);
+            fails "only once" No_more_deals again (Deal_again { seed = 1 })
+      done)
+    [ full_room; ghost_room ];
+  Alcotest.(check bool) "some had moved along the river" true (!moved > 5);
+  fails "not on other stages" No_more_deals
+    (deal ~settings:(stage 8 0) 1)
+    (Deal_again { seed = 1 })
+
+let test_chicago_helicopters () =
+  let passes task cards =
+    let room =
+      rig
+        (deal ~settings:(stage 20 task) 1)
+        [ c Blue 2; c Blue 9; c Pink 1 ]
+        [ c Helicopter 2; c Pink 5; c Pink 2 ]
+        [ c Blue 3; c Pink 6; c Pink 3 ]
+    in
+    let room = apply room (Pick_leader First) in
+    match (round (play_trick room cards)).pending with
+    | Choosing { choice = Helicopter_card; _ } :: _ -> true
+    | _ -> false
+  in
+  let with_helicopter = [ c Blue 2; c Helicopter 2; c Blue 3 ] in
+  let stage20 = Option.get (Stage.find 20) in
+  for task = 0 to 3 do
+    let challenge = Option.get (Stage.challenge stage20 task) in
+    Alcotest.(check bool)
+      (Printf.sprintf "task %d" (task + 1))
+      challenge.passes_helicopters (passes task with_helicopter);
+    Alcotest.(check bool)
+      "not without a helicopter" false
+      (passes task [ c Blue 2; c Pink 5; c Blue 3 ])
+  done
+
+let test_stage_attempts () =
+  let place task : Game.place = Special_stage { stage = 5; task } in
+  let next name expected room =
+    Alcotest.(check bool) name true
+      (Game.equal_place (place expected) (Game.stage_place room 5))
+  in
+  let attempt room task spaces =
+    let room = deal ~room ~settings:(settings (place task)) 1 in
+    apply room (Finish { result = List.length room.results; spaces })
+  in
+  next "the first task" 0 full_room;
+  let room = attempt full_room 0 0 in
+  next "a second attempt" 0 room;
+  let room = attempt room 0 0 in
+  next "given up" 1 room;
+  let room = attempt room 1 1 in
+  next "done" 2 room;
+  (* Other places in between don't matter. *)
+  let room =
+    let room = deal ~room ~settings:(stage 8 0) 1 in
+    apply room (Finish { result = List.length room.results; spaces = 1 })
+  in
+  next "still the last task" 2 room;
+  let room = attempt room 2 1 in
+  Alcotest.(check (option int))
+    "the score" (Some 2)
+    (Option.bind (Game.standing room 5) (fun (s : Stage.standing) -> s.score))
+
+(* The journey *)
+
+let journey (room : Game.room) =
+  match room.journey with
+  | Some journey -> journey
+  | None -> Alcotest.fail "no journey"
+
+(** Against the community reference. Its 5 rounds for stage 15 are a mistake:
+    in the logbook, the time marker starts 4 spaces from the airplane. *)
+let test_logbook () =
+  (* How many spaces there are before and between the delays, for each route. *)
+  let legs (route : Logbook.route) =
+    let rec go moves = function
+      | [] -> [ moves ]
+      | (s : Logbook.space) :: rest ->
+          if s.delay && moves > 0 then moves :: go 1 rest else go (moves + 1) rest
+    in
+    go 0 route.spaces
+  in
+  let check number rounds expected =
+    let stage = Option.get (Logbook.find number) in
+    let name what = Printf.sprintf "stage %d: %s" number what in
+    Alcotest.(check int) (name "rounds") rounds (Logbook.rounds stage);
+    Alcotest.(check (list (list int)))
+      (name "spaces") expected
+      (List.map legs stage.routes)
+  in
+  check 1 5 [ [ 7 ] ];
+  check 2 6 [ [ 9 ] ];
+  check 3 5 [ [ 4; 6 ] ];
+  check 4 5 [ [ 12 ] ];
+  check 6 5 [ [ 7; 4 ] ];
+  check 7 5 [ [ 6; 5 ] ];
+  check 9 6 [ [ 11 ] ];
+  check 10 6 [ [ 8; 5 ] ];
+  check 12 6 [ [ 16 ] ];
+  check 13 5 [ [ 13 ] ];
+  check 15 4 [ [ 12 ]; [ 7; 3 ]; [ 10 ] ];
+  check 17 5 [ [ 14 ] ];
+  check 18 8 [ [ 3; 14 ] ];
+  check 21 8 [ [ 20 ]; [ 1; 1; 1; 1; 1; 1; 1 ]; [ 20 ] ];
+  check 22 6 [ [ 14 ] ];
+  check 24 14 [ [ 3; 1; 1; 1; 1; 2; 1; 2; 1; 1; 1; 1 ] ];
+  for number = 1 to 25 do
+    Alcotest.(check bool)
+      (Printf.sprintf "stage %d is normal or special" number)
+      true
+      (Option.is_some (Logbook.find number) <> Option.is_some (Stage.find number))
+  done
+
+let test_markers () =
+  let start stage route = Option.get (Journey.start ~stage ~route ()) in
+  let at ?(time = 0) stage at =
+    let j = start stage 0 in
+    Option.get (Journey.place ~at ~time_left:(j.time_left - time) j)
+  in
+  let moves name (j : Journey.t) spaces (crew, time) =
+    let after = Journey.move ~spaces j in
+    Alcotest.(check (pair int int))
+      name
+      (j.at + crew, j.time_left - time)
+      (after.at, after.time_left)
+  in
+  moves "success" (start 1 0) 3 (3, 1);
+  moves "failure" (start 1 0) 0 (0, 1);
+  moves "stopped by a delay" (at 3 3) 5 (1, 1);
+  moves "starting at a delay" (at 3 4) 3 (3, 1);
+  moves "every space is a delay" (start 21 1) 6 (1, 1);
+  moves "a donkey" (start 9 0) 2 (2, 2);
+  moves "not past the airplane" (at 1 5) 6 (2, 1);
+  moves "ice, failed" (at 22 2) 0 (-1, 1);
+  moves "ice, succeeded" (at 22 2) 2 (2, 1);
+  moves "cracked ice, failed" (at 22 3) 0 (0, 1);
+  moves "cracked ice, succeeded" (at 22 3) 2 (-2, 1);
+  moves "not before the start" (at 22 3) 6 (-3, 1);
+  moves "back to the first cable car" (at 17 5) 0 (-5, 1);
+  moves "which isn't always at the start" (at 24 9) 0 (-1, 1);
+  let score name expected (j : Journey.t) =
+    Alcotest.(check (option int)) name expected (List.assoc_opt j.stage j.scores)
+  in
+  let finish ~time j = Journey.move ~spaces:6 (Option.get (Journey.place ~at:8 ~time_left:time j)) in
+  let stage2 = start 2 0 in
+  score "not there yet" None stage2;
+  score "early" (Some (-2)) (finish ~time:3 stage2);
+  score "at the same time" (Some 0) (finish ~time:1 stage2);
+  score "one task late" (Some 1) (finish ~time:0 stage2);
+  let late = Journey.move ~spaces:0 (Option.get (Journey.place ~at:8 ~time_left:0 stage2)) in
+  score "two tasks late" (Some 2) (Journey.move ~spaces:1 late);
+  score "the first stage is for practice" (Some 0)
+    (Journey.move ~spaces:6 (at 1 6));
+  let all = List.init 25 (fun i -> (i + 1, if i = 7 then 4 else -1)) in
+  Alcotest.(check (option int))
+    "the worst score is left out" (Some (-24))
+    (Journey.final_total { stage2 with scores = all })
+
+let test_routes () =
+  let start stage route = Option.get (Journey.start ~stage ~route ()) in
+  let options j = List.filter (Journey.may_take j) [ 0; 1; 2; 3 ] in
+  let check name expected j = Alcotest.(check (list int)) name expected (options j) in
+  check "any route at first" [ 0; 1; 2 ] (start 15 0);
+  let later at route =
+    Option.get (Journey.place ~at ~time_left:2 (start 15 route))
+  in
+  check "the shortcut until it splits off" [ 0; 1 ] (later 5 0);
+  check "and then no more" [ 0 ] (later 6 0);
+  check "route B stays" [ 2 ] (later 0 2);
+  (* Stage 21 changes the number of piles, without losing a task. *)
+  let room = shuffled 1 in
+  let count room = List.length (piles room).piles in
+  let room = apply room (Draw_task { number = top room 0; seed = 1 }) in
+  let room = apply room (Start_stage { stage = 21; route = 0; seed = 1 }) in
+  Alcotest.(check int) "two piles" 2 (count room);
+  Alcotest.(check bool) "the drawn task went back" true ((piles room).drawn = None);
+  let three = apply room (Change_route { route = 2; seed = 1 }) in
+  Alcotest.(check int) "three piles" 3 (count three);
+  let one = apply three (Change_route { route = 1; seed = 1 }) in
+  Alcotest.(check int) "one pile" 1 (count one);
+  let next = apply one (Start_stage { stage = 22; route = 0; seed = 1 }) in
+  Alcotest.(check int) "two again" 2 (count next);
+  Alcotest.(check int)
+    "all the tasks" 104
+    (List.fold_left
+       (fun n (p : Task_piles.pile) -> n + List.length p.cards)
+       0 (piles next).piles);
+  fails "no such route" No_such_stage next (Start_stage { stage = 22; route = 1; seed = 1 });
+  fails "no such stage" No_such_stage next (Start_stage { stage = 26; route = 0; seed = 1 })
+
+(** All 25 stages with random results, through the same actions as the app. *)
+let test_whole_journey () =
+  for seed = 1 to 40 do
+    let rng = Random.State.make [| seed |] in
+    let room = ref full_room in
+    let act action = room := apply !room action in
+    for stage = 1 to Logbook.last_stage do
+      let routes =
+        match Logbook.find stage with
+        | Some s -> List.length s.routes
+        | None -> 1
+      in
+      act (Start_stage { stage; route = Random.State.int rng routes; seed });
+      let over () = List.mem_assoc stage (journey !room).scores in
+      let rounds = ref 0 in
+      while not (over ()) do
+        incr rounds;
+        if !rounds > 2000 then Alcotest.failf "stage %d never ended" stage;
+        let place = Option.get (Game.next_place !room) in
+        let settings = { (settings place) with on_journey = true } in
+        (* Not from a space where the marker isn't. *)
+        if place <> Space Train then
+          fails "somewhere else" Markers_moved !room
+            (Deal { settings = { settings with place = Space Train }; seed });
+        act (Deal { settings; seed });
+        let spaces =
+          match place with
+          | Special_stage _ -> Random.State.int rng 2
+          | Space _ -> max 0 (Random.State.int rng 8 - 2)
+        in
+        act (Finish { result = List.length !room.results; spaces })
+      done;
+      if Option.is_some (Logbook.find stage) then begin
+        Alcotest.(check bool) "at the airplane" true (Journey.arrived (journey !room));
+        Alcotest.(check bool) "nowhere to play" true (Game.next_place !room = None)
+      end
+    done;
+    Alcotest.(check int) "25 scores" 25 (List.length (journey !room).scores);
+    Alcotest.(check bool)
+      "a final score" true
+      (Option.is_some (Journey.final_total (journey !room)));
+    (* A round somewhere else leaves the markers alone. *)
+    act (Start_stage { stage = 2; route = 0; seed });
+    let before = journey !room in
+    act (Deal { settings = settings (Space Ice); seed });
+    act (Finish { result = List.length !room.results; spaces = 3 });
+    Alcotest.(check bool) "not moved" true (Journey.equal before (journey !room));
+    match Game.room_of_yojson (Game.room_to_yojson !room) with
+    | Ok saved -> Alcotest.(check bool) "saved" true (Game.equal_room saved !room)
+    | Error e -> Alcotest.fail e
+  done
+
 let () =
   let case name f = Alcotest.test_case name `Quick f in
   Alcotest.run "rules"
@@ -976,6 +1502,21 @@ let () =
           case "guide" test_guide;
           case "when dealing is refused" test_dealing_twice;
           case "joining" test_joining;
+          case "changing seats" test_arranging;
+        ] );
+      ( "task piles",
+        [
+          case "easy tasks first" test_easy_tasks_first;
+          case "drawing" test_drawing;
+          case "discarding" test_discarding;
+          case "a long campaign" test_long_campaign;
+        ] );
+      ( "journey",
+        [
+          case "the logbook" test_logbook;
+          case "moving the markers" test_markers;
+          case "routes" test_routes;
+          case "from start to finish" test_whole_journey;
         ] );
       ("tricks", [ case "winner" test_winner; case "following suit" test_following ]);
       ( "communication",
@@ -1029,14 +1570,43 @@ let () =
           case "not possible" test_cannot_take_back;
           case "no tokens" test_take_back_without_tokens;
         ] );
+      ( "special stages",
+        [
+          case "only real ones" test_no_such_stage;
+          case "who leads" test_pick_leader;
+          case "settling a question" test_decide;
+          case "dealing again" test_deal_again;
+          case "helicopters in Chicago" test_chicago_helicopters;
+          case "attempts" test_stage_attempts;
+        ] );
       ("saving", [ case "JSON round trip" test_json ]);
       ( "1050 random rounds",
         List.map (fun p -> case (Game.show_place p) (test_random_rounds p)) places );
+      ( "random rounds on special stages",
+        List.concat_map
+          (fun p ->
+            let test room take_backs =
+              test_random_rounds ~rounds:300 ~room ~take_backs p
+            in
+            [
+              case (Game.show_place p) (test full_room false);
+              case (Game.show_place p ^ ", Ghost") (test ghost_room false);
+              case (Game.show_place p ^ ", take-backs") (test full_room true);
+            ])
+          stage_places );
       ( "random rounds with Ghost",
         List.map
           (fun p ->
             case (Game.show_place p) (test_random_rounds ~room:ghost_room p))
           places );
+      ( "random rounds with Ghost in the first seat",
+        List.map
+          (fun p ->
+            let room =
+              apply ghost_room (Arrange [ Game.ghost_id; "a"; "b" ])
+            in
+            case (Game.show_place p) (test_random_rounds ~rounds:210 ~room p))
+          (places @ stage_places) );
       ( "random rounds with take-backs",
         List.concat_map
           (fun p ->

@@ -20,9 +20,6 @@ function buildOfficialDeck() {
   ["pink", "blue", "green", "yellow"].forEach(suit => {
     for (let val = 1; val <= 9; val++) {
       let icon = "";
-      // Scooter: Blue 1 | Skis: Blue 7
-      // Bicycles: Yellow 1, 3, 6 | Green 5, 9 | Blue 4
-      // Machetes: Yellow 5, 8 | Blue 3 | Green 4, 6 | Pink 2, 7
       if (suit === "blue" && val === 1) icon = "🛴";
       else if (suit === "blue" && val === 7) icon = "🎿";
       else if (
@@ -75,7 +72,6 @@ localStorage.setItem("crew_pid", myPlayerId);
 let roomState = null;
 let pollTimer = null;
 
-// Transient client-side selection buffers
 let selectedTransferCardId = null;
 let selectedJeepCardIds = [];
 let selectedScooterCardId = null;
@@ -677,7 +673,7 @@ function openCommModal() {
     const el = createCardElement(card, canComm);
     if (!canComm) el.classList.add("unplayable");
     if (canComm) {
-      el.onclick = () => selectCardForComm(card, validPos);
+      el.onclick = () => selectCardForComm(card);
     }
     container.appendChild(el);
   });
@@ -685,8 +681,7 @@ function openCommModal() {
   document.getElementById("commModal").classList.remove("hidden");
 }
 
-function selectCardForComm(card, validPos) {
-  // Re-verify against current live hand when clicked
+function selectCardForComm(card) {
   const me = getMyPlayer();
   const livePos = getValidCommPositions(me.hand, card);
   if (!livePos.length) {
@@ -719,7 +714,6 @@ async function confirmCommunication(cardId, position) {
   const g = roomState.game;
   if (!me || !g) return;
 
-  // LIVE RE-VALIDATION AT SUBMISSION TIME (fixes stale modal communication bug)
   if (roomState.settings.strictComm) {
     if (g.currentTrick.length > 0) {
       closeModal("commModal");
@@ -821,13 +815,11 @@ async function executeCardTransfer() {
   if (cardIdx === -1) return;
   const givenCard = me.hand.splice(cardIdx, 1)[0];
 
-  // Clear communicated status if the transferred card was communicated
   roomState.game.communicatedCards = roomState.game.communicatedCards.filter(
     cc => !(cc.card.id === givenCard.id && !cc.played)
   );
 
   if (mode === "swap_choose" && targetPlayer.hand.length > 0) {
-    // Hold the given card in pendingSwap so targetPlayer chooses which card to return
     selectedSwapReplyCardId = null;
     roomState.game.pendingSpecialAction = {
       type: "swap_reply",
@@ -873,7 +865,6 @@ async function completeTwoWaySwap(replyCardId) {
   await saveRoomState(roomState);
 }
 
-// Scooter Swap: Blue 1 holder chooses recipient AND picks which card to send; recipient then chooses return card
 async function executeScooterSend(targetSeat, cardId) {
   const me = getMyPlayer();
   const target = roomState.players.find(p => p.seat === targetSeat);
@@ -925,7 +916,6 @@ async function completeScooterReply(replyCardId) {
   await saveRoomState(roomState);
 }
 
-// Jeep Pool: Each player manually picks 2 non-communicated cards from their hand
 async function submitChosenJeepCards(playerSeat, chosenIds) {
   const p = roomState.players[playerSeat];
   const g = roomState.game;
@@ -956,7 +946,6 @@ async function submitChosenJeepCards(playerSeat, chosenIds) {
   await saveRoomState(roomState);
 }
 
-// Paragliding Reserve: Player chooses which card to place face-down
 async function setParaglidingReserve(playerSeat, cardId) {
   const p = roomState.players[playerSeat];
   const idx = p.hand.findIndex(c => c.id === cardId);
@@ -998,7 +987,7 @@ function closeModal(id) {
 }
 
 // =========================================================================
-// UI RENDERING (WITH TALMUD-STYLE WRAPPING GAME TABLE)
+// UI RENDERING (TALMUD-STYLE WRAPPING GAME TABLE)
 // =========================================================================
 function createCardElement(card, playable = false, commPos = null) {
   const div = document.createElement("div");
@@ -1044,6 +1033,7 @@ function clearError() {
 
 function renderSeatSwitcher(containerId) {
   const box = document.getElementById(containerId);
+  if (!box) return;
   box.innerHTML = "";
   if (!roomState || (!localMode && roomState.players.length < 2)) return;
   const hasSim = roomState.players.some(p => p.id.startsWith("sim_"));
@@ -1124,6 +1114,7 @@ function renderSetupView() {
 
 function renderSideMarginSeat(containerId, player, g) {
   const box = document.getElementById(containerId);
+  if (!box) return;
   box.innerHTML = "";
   if (!player) return;
 
@@ -1138,7 +1129,7 @@ function renderSideMarginSeat(containerId, player, g) {
       ${isTurn ? `<span class="badge amber">Turn</span>` : ""}
     </div>
     <div class="subtitle" style="margin-top:4px;">
-      Hand: <strong>${player.hand.length}</strong> cards • Tricks: <strong>${player.tricksWon}</strong>
+      Hand: <strong>${player.hand.length}</strong> • Tricks: <strong>${player.tricksWon}</strong>
     </div>
   `;
   box.appendChild(header);
@@ -1152,9 +1143,8 @@ function renderSideMarginSeat(containerId, player, g) {
     lbl.className = "subtitle";
     lbl.style.marginBottom = "6px";
     const meaning = activeComm.position === "top" ? "Highest of Suit" : activeComm.position === "bottom" ? "Lowest of Suit" : "Only Card of Suit";
-    lbl.innerHTML = `<strong style="color:#34d399;">Communicated</strong> (${meaning})`;
+    lbl.innerHTML = `<strong style="color:#34d399;">Communicated</strong><br/>(${meaning})`;
     commZone.appendChild(lbl);
-    // Clean card with sonar badge only (no REMINDER banner)
     commZone.appendChild(createCardElement(activeComm.card, false, activeComm.position));
   } else {
     commZone.innerHTML = `<span class="subtitle">No active communicated card</span>`;
@@ -1193,7 +1183,7 @@ function renderGameView() {
     ? `🎯 Objective: ${roomState.settings.taskNote}`
     : `🧭 Guide: ${roomState.players[g.guideSeat].name} (Holds Helicopter 4)`;
 
-  // Shared Communication Tokens in Top Margin
+  // Shared Communication Tokens in Top Bar
   const tokenBox = document.getElementById("sharedTokensDisplay");
   tokenBox.innerHTML = "";
   g.commTokens.forEach((t, idx) => {
@@ -1203,17 +1193,24 @@ function renderGameView() {
     tokenBox.appendChild(pill);
   });
 
-  // Secret 2-Player Tile Draw Panel
+  // Extra Info Row (Secret Tiles & Removed Cards side-by-side when active)
+  const extraRow = document.getElementById("extraInfoRow");
   const tilePanel = document.getElementById("secretTilePanel");
   const tileContent = document.getElementById("secretTileContent");
+  const remPanel = document.getElementById("removedCardsPanel");
+
+  const hasTiles = Boolean(g.secretTileDraw);
+  const hasRemoved = Boolean(g.removedCards && g.removedCards.length > 0);
+  extraRow.classList.toggle("hidden", !hasTiles && !hasRemoved);
+
   tileContent.innerHTML = "";
-  if (g.secretTileDraw) {
+  if (hasTiles) {
     tilePanel.classList.remove("hidden");
     const { min, max, assignments } = g.secretTileDraw;
     const isParticipant = assignments.some(a => a.seat === me.seat);
 
     if (isParticipant) {
-      document.getElementById("secretTileTitle").textContent = `🎲 Secret Tiles Drawn (Range ${min}–${max}) • Private to You Two`;
+      document.getElementById("secretTileTitle").textContent = `🎲 Secret Tiles (${min}–${max}) • Private to You Two`;
       document.getElementById("secretTileSubtitle").textContent = "Only the two selected crewmates can see these numbers:";
       assignments.forEach(a => {
         const badge = document.createElement("div");
@@ -1225,16 +1222,14 @@ function renderGameView() {
         tileContent.appendChild(badge);
       });
     } else {
-      document.getElementById("secretTileTitle").textContent = `🎲 Secret Tile Draw Active (Range ${min}–${max})`;
-      document.getElementById("secretTileSubtitle").textContent = `${assignments[0].name} and ${assignments[1].name} each drew a secret tile (hidden from you).`;
+      document.getElementById("secretTileTitle").textContent = `🎲 Secret Tile Draw (${min}–${max})`;
+      document.getElementById("secretTileSubtitle").textContent = `${assignments[0].name} and ${assignments[1].name} drew secret tiles (hidden from you).`;
     }
   } else {
     tilePanel.classList.add("hidden");
   }
 
-  // Removed Cards (Special Stage 33-card mode)
-  const remPanel = document.getElementById("removedCardsPanel");
-  if (g.removedCards && g.removedCards.length > 0) {
+  if (hasRemoved) {
     remPanel.classList.remove("hidden");
     const remList = document.getElementById("removedCardsList");
     remList.innerHTML = "";
@@ -1243,7 +1238,7 @@ function renderGameView() {
     remPanel.classList.add("hidden");
   }
 
-  // Special Action Prompt (Interactive Card Selection for Jeep, Scooter, Paragliding, 2-Way Swap)
+  // Special Action Prompt
   const spPanel = document.getElementById("specialActionPanel");
   const spPicker = document.getElementById("specialActionPicker");
   const spControls = document.getElementById("specialActionControls");
@@ -1374,7 +1369,7 @@ function renderGameView() {
     spPanel.classList.add("hidden");
   }
 
-  // TALMUD FOLIO MARGINS: Left Seat = (me.seat + 1) % 3, Right Seat = (me.seat + 2) % 3
+  // TALMUD FOLIO SIDE MARGINS: Left Seat & Right Seat wrapping Center Trick Table
   const leftPlayer = roomState.players[(me.seat + 1) % 3];
   const rightPlayer = roomState.players[(me.seat + 2) % 3];
   renderSideMarginSeat("leftSeatColumn", leftPlayer, g);
@@ -1411,7 +1406,7 @@ function renderGameView() {
     });
   }
 
-  // BOTTOM MARGIN DOCK: Your Communicated Card + Fanned Hand
+  // BOTTOM DOCK: Left = Your Table Cards (Communicated / Reserve) | Right = Your Fanned Hand
   const myTurn = g.turnSeat === me.seat && !g.trickPause;
   document.getElementById("myHandPanel").classList.toggle("active-turn", myTurn);
   document.getElementById("myTurnPill").classList.toggle("hidden", !myTurn);
@@ -1423,7 +1418,6 @@ function renderGameView() {
   const hasReserve = roomState.settings.mode === "paragliding" && me.reserveCard;
 
   if (myActiveComm || hasReserve) {
-    myTableCards.classList.remove("hidden");
     if (myActiveComm) {
       const wrap = document.createElement("div");
       wrap.className = "trick-slot";
@@ -1450,7 +1444,7 @@ function renderGameView() {
       myTableCards.appendChild(wrap);
     }
   } else {
-    myTableCards.classList.add("hidden");
+    myTableCards.innerHTML = `<span class="subtitle" style="text-align:center;">Your Table Area<br/>(No card communicated)</span>`;
   }
 
   const myCardsBox = document.getElementById("myHandCards");
